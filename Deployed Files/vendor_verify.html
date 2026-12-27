@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Verify Outlet Key — Project Time Teller</title>
+    <link rel="stylesheet" href="pageStyle.css">
+</head>
+<body>
+    <!-- 1. TOP HEADER BAR -->
+    <header class="site-header">
+        <div class="header-inner">
+            <a href="index.html" class="brand">
+                <div class="brand-logo-wrap">
+                    <img src="assets/logos/NIT_LOGO.jpg" alt="NIT Warangal Logo" class="brand-logo">
+                </div>
+                <div class="brand-text">
+                    <span class="brand-title">PROJECT TIME TELLER</span>
+                    <span class="brand-subtitle">Outlet Key Verification</span>
+                </div>
+            </a>
+
+            <nav class="header-nav header-nav-always" aria-label="Portal navigation">
+                <a href="vendor_select.html" class="nav-link nav-back">&larr; Change Outlet</a>
+            </nav>
+        </div>
+    </header>
+
+    <!-- 2. MAIN PAGE CONTENT -->
+    <main class="page-main page-main-top">
+        <!-- 2A. Fallback Card (shown only if no valid ?outlet= ID is in the URL) -->
+        <section id="missingOutletState" class="portalCard missing-outlet-card" hidden>
+            <h1 class="hero-title">No Outlet Selected</h1>
+            <p class="hero-subtitle">
+                Please choose your campus outlet first so we can verify the right access key.
+            </p>
+            <a href="vendor_select.html" class="cta-btn btn-student">
+                <span>&larr; Choose Your Outlet</span>
+            </a>
+        </section>
+
+        <!-- 2B. Key Verification Workspace (Left: Outlet summary, Right: Key input) -->
+        <section id="verifyWorkspace" class="verifyLayout" aria-label="Outlet key verification" hidden>
+            <aside class="portalCard selectedOutletCard" aria-label="Selected outlet details">
+                <div class="selectedOutletPhoto">
+                    <img id="selectedOutletImage" src="../Logos/STALL_LOGO.jpg" alt="Selected outlet">
+                </div>
+                <div class="selectedOutletInfo">
+                    <span class="selectedBadge">Selected Outlet</span>
+                    <h1 id="selectedOutletName" class="selectedOutletTitle">Outlet Name</h1>
+                    <p id="selectedOutletMeta" class="selectedOutletMeta">Location</p>
+                </div>
+            </aside>
+
+            <div class="portalCard accessKeyInterface">
+                <div class="verifyHeader">
+                    <div class="lockLogoWrap">
+                        <img src="../Logos/LOCK_LOGO.jpg" alt="Access Key Lock" class="lockLogo">
+                    </div>
+                    <h2>Enter Your Access Key</h2>
+                    <p id="verifyPromptText">
+                        Enter the secret key given to you for this outlet.
+                    </p>
+                </div>
+
+                <form id="verifyKeyForm" class="verifyForm" novalidate>
+                    <input type="hidden" id="outletIdInput" name="outlet_id" value="">
+
+                    <label for="accessKeyInput" class="keyLabel">Outlet Access Key</label>
+                    <div class="keyInputWrap">
+                        <input
+                            type="password"
+                            id="accessKeyInput"
+                            name="access_key"
+                            class="keyInput"
+                            placeholder="Enter key"
+                            autocomplete="off"
+                            inputmode="text"
+                            maxlength="16"
+                            required
+                        >
+                        <button
+                            type="button"
+                            id="toggleKeyBtn"
+                            class="toggleKeyBtn"
+                            aria-label="Show access key"
+                            aria-pressed="false"
+                        >
+                            Show
+                        </button>
+                    </div>
+
+                    <div id="verifyFeedback" class="verifyFeedback" role="status" aria-live="polite" hidden></div>
+
+                    <button type="submit" class="cta-btn btn-student verifySubmitBtn">
+                        <span>Open Outlet Dashboard</span>
+                        <span aria-hidden="true">&rarr;</span>
+                    </button>
+                </form>
+
+                <p class="verifyHelpNote">
+                    Forgot your key? Contact the Project Owner.
+                </p>
+            </div>
+        </section>
+    </main>
+
+    <!-- 3. FOOTER -->
+    <footer class="site-footer">
+        <div class="footer-status">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span>Restricted to assigned outlet operators</span>
+        </div>
+        <p class="footer-meta">NITW Campus Pilot &bull; Project Time Teller v1.0</p>
+    </footer>
+
+    <!-- 4. SCRIPTS: Load outlet list, sync selected outlet, and handle key check -->
+    <script src="outlets-data.js"></script>
+    <script>
+        function getSelectedOutletFromUrl() {
+            const urlParams = new URLSearchParams(window.location.search);
+            const outletId = urlParams.get("outlet");
+
+            if (typeof window.getOutletById !== "function") {
+                return null;
+            }
+            return window.getOutletById(outletId);
+        }
+
+        function displaySelectedOutlet(outlet) {
+            document.title = "Verify Key: " + outlet.name + " — Project Time Teller";
+
+            const outletImage = document.getElementById("selectedOutletImage");
+            outletImage.src = outlet.image;
+            outletImage.alt = outlet.name;
+
+            document.getElementById("selectedOutletName").textContent = outlet.name;
+            document.getElementById("selectedOutletMeta").textContent =
+                outlet.category + " • " + outlet.location;
+            document.getElementById("verifyPromptText").textContent =
+                "Enter the secret key given to you for " + outlet.name + ".";
+            document.getElementById("outletIdInput").value = outlet.id;
+        }
+
+        function setupShowHideToggle(keyInput, toggleButton) {
+            toggleButton.addEventListener("click", function () {
+                const isCurrentlyVisible = keyInput.type === "text";
+
+                if (isCurrentlyVisible) {
+                    keyInput.type = "password";
+                    toggleButton.textContent = "Show";
+                    toggleButton.setAttribute("aria-pressed", "false");
+                    toggleButton.setAttribute("aria-label", "Show access key");
+                } else {
+                    keyInput.type = "text";
+                    toggleButton.textContent = "Hide";
+                    toggleButton.setAttribute("aria-pressed", "true");
+                    toggleButton.setAttribute("aria-label", "Hide access key");
+                }
+
+                keyInput.focus();
+            });
+        }
+
+        function showFeedbackMessage(feedbackBox, message, type) {
+            feedbackBox.textContent = message;
+            if (type === "error") {
+                feedbackBox.className = "verifyFeedback is-error";
+            } else {
+                feedbackBox.className = "verifyFeedback is-info";
+            }
+            feedbackBox.hidden = false;
+        }
+
+        function setupFormSubmit(outlet, keyInput, feedbackBox) {
+            const verifyForm = document.getElementById("verifyKeyForm");
+
+            verifyForm.addEventListener("submit", function (event) {
+                event.preventDefault();
+                const enteredKey = keyInput.value.trim();
+
+                if (enteredKey === "") {
+                    showFeedbackMessage(feedbackBox, "Please enter your outlet access key first.", "error");
+                    keyInput.focus();
+                    return;
+                }
+
+                // Temporary local frontend-dev check (replace with Supabase Edge Function verification later):
+                if (enteredKey === "password") {
+                    window.location.href = "vendor_dashboard.html?outlet=" + encodeURIComponent(outlet.id);
+                    return;
+                }
+
+                showFeedbackMessage(feedbackBox, "Invalid access key. Please check your key and try again.", "error");
+                keyInput.focus();
+
+                /*
+                 * Backend hook placeholder (uncomment & replace temporary check above when Supabase is wired):
+                 * Send { outlet_id: outlet.id, access_key: enteredKey }
+                 * to a Supabase Edge Function for server-side verification before
+                 * opening vendor_dashboard.html?outlet=<id>.
+                 *
+                 * showFeedbackMessage(
+                 *     feedbackBox,
+                 *     "Key captured for " + outlet.name + ". Server verification will connect once the Operator Dashboard and database are linked.",
+                 *     "info"
+                 * );
+                 */
+            });
+        }
+
+        function startVerificationPage() {
+            const missingState = document.getElementById("missingOutletState");
+            const workspace = document.getElementById("verifyWorkspace");
+            const outlet = getSelectedOutletFromUrl();
+
+            if (!outlet) {
+                missingState.hidden = false;
+                workspace.hidden = true;
+                return;
+            }
+
+            displaySelectedOutlet(outlet);
+            missingState.hidden = true;
+            workspace.hidden = false;
+
+            const keyInput = document.getElementById("accessKeyInput");
+            const toggleButton = document.getElementById("toggleKeyBtn");
+            const feedbackBox = document.getElementById("verifyFeedback");
+
+            setupShowHideToggle(keyInput, toggleButton);
+            setupFormSubmit(outlet, keyInput, feedbackBox);
+        }
+
+        startVerificationPage();
+    </script>
+</body>
+</html>

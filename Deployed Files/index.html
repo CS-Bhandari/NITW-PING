@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Project Time Teller — NITW Campus Outlet Availability</title>
+    <link rel="stylesheet" href="pageStyle.css">
+</head>
+<body>
+    <!-- 1. TOP HEADER BAR -->
+    <header class="site-header">
+        <div class="header-inner">
+            <a href="index.html" class="brand">
+                <div class="brand-logo-wrap">
+                    <img src="assets/logos/NIT_LOGO.jpg" alt="NIT Warangal Logo" class="brand-logo">
+                </div>
+                <div class="brand-text">
+                    <span class="brand-title">PROJECT TIME TELLER</span>
+                    <span class="brand-subtitle">NIT Warangal Campus Outlet Tracker</span>
+                </div>
+            </a>
+
+            <nav class="header-nav" aria-label="Primary navigation">
+                <a href="student_dashboard.html" class="nav-link">Live Status Directory</a>
+                <a href="vendor_select.html" class="nav-link">Operator Portal</a>
+            </nav>
+        </div>
+    </header>
+
+    <!-- 2. MAIN PAGE CONTENT -->
+    <main class="page-main">
+        <!-- 2A. Welcome Heading & Intro -->
+        <section class="hero" aria-labelledby="welcome-heading">
+            <h1 id="welcome-heading" class="hero-title">Welcome to Project Time Teller</h1>
+            <p class="hero-subtitle">
+                Check real-time outlet availability, service conditions, crowd levels, and operator updates across the NITW campus.
+            </p>
+        </section>
+
+        <!-- 2B. Two Portal Choice Cards (Student vs. Outlet Operator) -->
+        <section class="portalEntryContainer" aria-label="Choose portal">
+            <!-- Student / Public Card -->
+            <article class="portalCard studentPortal">
+                <div class="upperSection">
+                    <div class="portal-avatar avatar-student">
+                        <img src="assets/logos/STUDENT_LOGO.png" alt="Student Visitor Illustration">
+                    </div>
+                    <div class="rightSideText">
+                        <h2>STUDENT / VISITOR</h2>
+                        <p>Check live outlet timings, service status &amp; announcements across campus without signing in.</p>
+                        <ul class="feature-list">
+                            <li>View Open, Break &amp; Closed Outlets</li>
+                            <li>Service Condition &amp; Crowd Level</li>
+                            <li>Operator Announcements &amp; Hours</li>
+                        </ul>
+                    </div>
+                </div>
+                <div class="lowerSection">
+                    <a href="student_dashboard.html" class="cta-btn btn-student">
+                        <span>Browse Live Outlets</span>
+                        <span aria-hidden="true">&rarr;</span>
+                    </a>
+                </div>
+            </article>
+
+            <!-- Outlet Operator Card -->
+            <article class="portalCard vendorPortal">
+                <div class="upperSection">
+                    <div class="portal-avatar avatar-operator">
+                        <img src="assets/logos/STALL_LOGO.jpg" alt="Campus Outlet Illustration">
+                    </div>
+                    <div class="rightSideText">
+                        <h2>OUTLET OPERATOR PORTAL</h2>
+                        <p>Update live outlet availability, service condition, queue levels &amp; closing notes for students.</p>
+                        <ul class="feature-list">
+                            <li>Outlet-Specific Key Access</li>
+                            <li>Quick Status &amp; Service Updates</li>
+                            <li>Post Live Announcements</li>
+                        </ul>
+                    </div>
+                </div>
+                <div class="lowerSection">
+                    <a href="vendor_select.html" class="cta-btn btn-operator">
+                        <span>Operator Sign In</span>
+                        <span aria-hidden="true">&rarr;</span>
+                    </a>
+                </div>
+            </article>
+        </section>
+    </main>
+
+    <!-- 3. FOOTER -->
+    <footer class="site-footer">
+        <div class="footer-status">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span>Live public directory with manual &amp; periodic refresh</span>
+        </div>
+        <p class="footer-meta">NITW Campus Pilot &bull; Project Time Teller v1.0</p>
+    </footer>
+</body>
+</html>

@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Campus Outlets — Project Time Teller</title>
+    <link rel="stylesheet" href="pageStyle.css">
+</head>
+<body>
+    <!-- 1. TOP HEADER BAR -->
+    <header class="site-header">
+        <div class="header-inner">
+            <a href="index.html" class="brand">
+                <div class="brand-logo-wrap">
+                    <img src="assets/logos/NIT_LOGO.jpg" alt="NIT Warangal Logo" class="brand-logo">
+                </div>
+                <div class="brand-text">
+                    <span class="brand-title">PROJECT TIME TELLER</span>
+                    <span class="brand-subtitle">Campus Outlet Availability</span>
+                </div>
+            </a>
+
+            <nav class="header-nav header-nav-always" aria-label="Primary navigation">
+                <a href="index.html" class="nav-link nav-back">&larr; Home</a>
+                <a href="vendor_select.html" class="nav-link">Operator Portal</a>
+            </nav>
+        </div>
+    </header>
+
+    <!-- 2. MAIN PAGE CONTENT -->
+    <main class="page-main page-main-top">
+        <!-- 2A. Title & Manual Refresh Bar -->
+        <section class="studentToolbar" aria-labelledby="directory-heading">
+            <div class="toolbarCopy">
+                <h1 id="directory-heading" class="hero-title">Campus Outlets</h1>
+                <p class="hero-subtitle">
+                    Tap any outlet to see regular hours, service condition, and announcements.
+                </p>
+            </div>
+
+            <div class="toolbarActions">
+                <button type="button" id="refreshBtn" class="refreshBtn">
+                    <span class="refreshIcon" aria-hidden="true">&#8635;</span>
+                    <span>Refresh</span>
+                </button>
+                <span id="syncMeta" class="syncMeta" aria-live="polite">Last synced just now</span>
+            </div>
+        </section>
+
+        <!-- 2B. Status Summary Pills (FR-004) -->
+        <section id="summaryBar" class="summaryStrip" aria-label="Outlet status summary"></section>
+
+        <!-- 2C. Loading, Error, and Empty Messages (FR-039, FR-040, FR-041) -->
+        <div id="loadingState" class="stateCard" role="status" hidden>
+            <p class="stateTitle">Loading campus outlets...</p>
+            <p class="stateSubtitle">Fetching the latest reported statuses.</p>
+        </div>
+
+        <div id="errorState" class="stateCard stateError" role="alert" hidden>
+            <p class="stateTitle">Unable to load outlet information</p>
+            <p class="stateSubtitle">Please check your connection and try refreshing.</p>
+            <button type="button" id="retryBtn" class="cta-btn btn-student retryBtn">Try Again</button>
+        </div>
+
+        <div id="emptyState" class="stateCard" hidden>
+            <p class="stateTitle">No outlets available right now</p>
+            <p class="stateSubtitle">Registered campus outlets will appear here once added.</p>
+        </div>
+
+        <!-- 2D. Outlet Directory Grid (FR-001, FR-002, FR-003) -->
+        <section id="studentOutletList" class="studentDirectoryGrid" aria-label="Campus outlet directory"></section>
+    </main>
+
+    <!-- 3. FOOTER -->
+    <footer class="site-footer">
+        <div class="footer-status">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span>Auto-refreshes every 60s &bull; Information is operator-reported</span>
+        </div>
+        <p class="footer-meta">NITW Campus Pilot &bull; Project Time Teller v1.0</p>
+    </footer>
+
+    <!-- 4. SCRIPTS: Load outlet data, render cards, and handle manual + 60s refresh -->
+    <script src="outlets-data.js"></script>
+    <script>
+        const AUTO_REFRESH_MS = 60000;
+        let autoRefreshTimerId = null;
+
+        function showPageState(stateName) {
+            document.getElementById("loadingState").hidden = (stateName !== "loading");
+            document.getElementById("errorState").hidden = (stateName !== "error");
+            document.getElementById("emptyState").hidden = (stateName !== "empty");
+            document.getElementById("studentOutletList").hidden = (stateName !== "ready");
+            document.getElementById("summaryBar").hidden = (stateName !== "ready");
+        }
+
+        function renderStatusSummary(outlets) {
+            const summaryBarElement = document.getElementById("summaryBar");
+            let openCount = 0;
+            let breakCount = 0;
+            let closedCount = 0;
+
+            for (const outlet of outlets) {
+                if (outlet.operatingStatus === "OPEN") {
+                    openCount += 1;
+                } else if (outlet.operatingStatus === "ON_BREAK") {
+                    breakCount += 1;
+                } else {
+                    closedCount += 1;
+                }
+            }
+
+            summaryBarElement.innerHTML = "";
+            const summaryItems = [
+                { text: openCount + " Open", tone: "open" },
+                { text: breakCount + " On Break", tone: "break" },
+                { text: closedCount + " Closed", tone: "closed" }
+            ];
+
+            for (const item of summaryItems) {
+                const pill = document.createElement("span");
+                pill.className = "summaryPill tone-" + item.tone;
+                pill.textContent = item.text;
+                summaryBarElement.appendChild(pill);
+            }
+        }
+
+        function createFactRow(labelText, valueElement) {
+            const row = document.createElement("div");
+            row.className = "factRow";
+
+            const label = document.createElement("span");
+            label.className = "factLabel";
+            label.textContent = labelText;
+
+            row.appendChild(label);
+            row.appendChild(valueElement);
+            return row;
+        }
+
+        function createOutletDirectoryCard(outlet) {
+            const helpers = window.TIME_TELLER_HELPERS;
+            const statusMeta = helpers.getStatusMeta(outlet.operatingStatus);
+            const serviceMeta = helpers.getServiceMeta(outlet.serviceCondition, outlet.operatingStatus);
+            const confirmed = helpers.formatConfirmedTime(outlet.lastConfirmedAt);
+
+            const cardLink = document.createElement("a");
+            cardLink.className = "directoryCard";
+            cardLink.href = "outlet.html?outlet=" + encodeURIComponent(outlet.id);
+            cardLink.setAttribute("aria-label", outlet.name + " - " + statusMeta.label + ". Open details.");
+
+            // Left: Outlet photo
+            const thumbWrap = document.createElement("div");
+            thumbWrap.className = "directoryThumb";
+
+            const outletImage = document.createElement("img");
+            outletImage.src = outlet.image;
+            outletImage.alt = outlet.name;
+            outletImage.loading = "lazy";
+            thumbWrap.appendChild(outletImage);
+
+            // Right: Name, status badge, service/confirmed rows, and bottom hint
+            const cardBody = document.createElement("div");
+            cardBody.className = "directoryInfo";
+
+            const headerRow = document.createElement("div");
+            headerRow.className = "directoryHeader";
+
+            const titleBlock = document.createElement("div");
+            const titleHeading = document.createElement("h2");
+            titleHeading.className = "directoryName";
+            titleHeading.textContent = outlet.name;
+
+            const subline = document.createElement("p");
+            subline.className = "directoryMeta";
+            subline.textContent = outlet.category + " • " + outlet.location;
+
+            titleBlock.appendChild(titleHeading);
+            titleBlock.appendChild(subline);
+
+            const statusBadge = document.createElement("span");
+            statusBadge.className = "statusBadge tone-" + statusMeta.tone;
+            statusBadge.textContent = statusMeta.label;
+
+            headerRow.appendChild(titleBlock);
+            headerRow.appendChild(statusBadge);
+
+            const factsBox = document.createElement("div");
+            factsBox.className = "directoryFacts";
+
+            const serviceValue = document.createElement("span");
+            serviceValue.className = "serviceTag tone-" + serviceMeta.tone;
+            serviceValue.textContent = serviceMeta.label;
+
+            const timeValue = document.createElement("span");
+            timeValue.className = "factValue";
+            if (confirmed.isStale) {
+                timeValue.classList.add("is-stale");
+            }
+            if (confirmed.relative) {
+                timeValue.textContent = confirmed.relative + " (" + confirmed.exact + ")";
+            } else {
+                timeValue.textContent = confirmed.exact;
+            }
+
+            factsBox.appendChild(createFactRow("Service:", serviceValue));
+            factsBox.appendChild(createFactRow("Confirmed:", timeValue));
+
+            const footerRow = document.createElement("div");
+            footerRow.className = "directoryFooter";
+
+            const hoursHint = document.createElement("span");
+            hoursHint.className = "hoursHint";
+            if (outlet.regularHours) {
+                hoursHint.textContent = "Hours: " + outlet.regularHours;
+            } else {
+                hoursHint.textContent = "Hours: Not listed";
+            }
+
+            const exploreCue = document.createElement("span");
+            exploreCue.className = "exploreLink";
+            exploreCue.innerHTML = 'See Details <span aria-hidden="true">&rarr;</span>';
+
+            footerRow.appendChild(hoursHint);
+            footerRow.appendChild(exploreCue);
+
+            cardBody.appendChild(headerRow);
+            cardBody.appendChild(factsBox);
+            cardBody.appendChild(footerRow);
+
+            cardLink.appendChild(thumbWrap);
+            cardLink.appendChild(cardBody);
+            return cardLink;
+        }
+
+        function updateSyncTimestamp() {
+            const syncTimeLabel = document.getElementById("syncMeta");
+            const nowLabel = new Date().toLocaleTimeString([], {
+                hour: "numeric",
+                minute: "2-digit",
+                second: "2-digit"
+            });
+            syncTimeLabel.textContent = "Last synced at " + nowLabel;
+        }
+
+        function loadAndDisplayOutlets(showRefreshSpin) {
+            const refreshButton = document.getElementById("refreshBtn");
+            const outletListElement = document.getElementById("studentOutletList");
+
+            if (showRefreshSpin) {
+                refreshButton.disabled = true;
+                refreshButton.classList.add("is-refreshing");
+            }
+
+            try {
+                const outlets = window.TIME_TELLER_OUTLETS || [];
+                if (outlets.length === 0) {
+                    showPageState("empty");
+                    updateSyncTimestamp();
+                    return;
+                }
+
+                renderStatusSummary(outlets);
+                outletListElement.innerHTML = "";
+                for (const outlet of outlets) {
+                    const card = createOutletDirectoryCard(outlet);
+                    outletListElement.appendChild(card);
+                }
+
+                showPageState("ready");
+                updateSyncTimestamp();
+            } catch (error) {
+                showPageState("error");
+            } finally {
+                if (showRefreshSpin) {
+                    window.setTimeout(function () {
+                        refreshButton.disabled = false;
+                        refreshButton.classList.remove("is-refreshing");
+                    }, 250);
+                }
+            }
+        }
+
+        function startAutoRefresh() {
+            if (autoRefreshTimerId !== null) {
+                window.clearInterval(autoRefreshTimerId);
+            }
+            autoRefreshTimerId = window.setInterval(function () {
+                if (!document.hidden) {
+                    loadAndDisplayOutlets(false);
+                }
+            }, AUTO_REFRESH_MS);
+        }
+
+        function startStudentDashboard() {
+            const refreshButton = document.getElementById("refreshBtn");
+            const retryButton = document.getElementById("retryBtn");
+
+            refreshButton.addEventListener("click", function () {
+                loadAndDisplayOutlets(true);
+            });
+
+            retryButton.addEventListener("click", function () {
+                showPageState("loading");
+                window.setTimeout(function () {
+                    loadAndDisplayOutlets(false);
+                }, 200);
+            });
+
+            document.addEventListener("visibilitychange", function () {
+                if (!document.hidden) {
+                    loadAndDisplayOutlets(false);
+                }
+            });
+
+            showPageState("loading");
+            loadAndDisplayOutlets(false);
+            startAutoRefresh();
+        }
+
+        startStudentDashboard();
+    </script>
+</body>
+</html>
