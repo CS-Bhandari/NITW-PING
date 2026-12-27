@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Select Your Outlet — Project Time Teller</title>
+    <link rel="stylesheet" href="pageStyle.css">
+</head>
+<body>
+    <!-- 1. TOP HEADER BAR -->
+    <header class="site-header">
+        <div class="header-inner">
+            <a href="index.html" class="brand">
+                <div class="brand-logo-wrap">
+                    <img src="assets/logos/NIT_LOGO.jpg" alt="NIT Warangal Logo" class="brand-logo">
+                </div>
+                <div class="brand-text">
+                    <span class="brand-title">PROJECT TIME TELLER</span>
+                    <span class="brand-subtitle">Outlet Operator Portal</span>
+                </div>
+            </a>
+
+            <nav class="header-nav header-nav-always" aria-label="Portal navigation">
+                <a href="index.html" class="nav-link nav-back">&larr; Back to Home</a>
+            </nav>
+        </div>
+    </header>
+
+    <!-- 2. MAIN PAGE CONTENT -->
+    <main class="page-main page-main-top">
+        <!-- 2A. Page Title -->
+        <section class="page-intro" aria-labelledby="select-heading">
+            <h1 id="select-heading" class="hero-title">Select Your Outlet</h1>
+            <p class="hero-subtitle">Tap your outlet below to open its access key screen.</p>
+        </section>
+
+        <!-- 2B. Outlet Cards Container (filled by JavaScript below) -->
+        <section class="outletContainer" id="outletList" aria-label="Registered campus outlets"></section>
+    </main>
+
+    <!-- 3. FOOTER -->
+    <footer class="site-footer">
+        <div class="footer-status">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span>Outlet Operator Portal</span>
+        </div>
+        <p class="footer-meta">NITW Campus Pilot &bull; Project Time Teller v1.0</p>
+    </footer>
+
+    <!-- 4. SCRIPTS: Load outlet list, then draw one card per outlet -->
+    <script src="outlets-data.js"></script>
+    <script>
+        function createOutletCard(outlet) {
+            const cardLink = document.createElement("a");
+            cardLink.className = "outletCard";
+            cardLink.href = "vendor_verify.html?outlet=" + encodeURIComponent(outlet.id);
+            cardLink.setAttribute("aria-label", "Select " + outlet.name + " to verify access key");
+
+            const imageWrapper = document.createElement("div");
+            imageWrapper.className = "outletImage";
+
+            const outletImage = document.createElement("img");
+            outletImage.src = outlet.image;
+            outletImage.alt = outlet.name;
+            outletImage.loading = "lazy";
+            imageWrapper.appendChild(outletImage);
+
+            const cardBody = document.createElement("div");
+            cardBody.className = "textInfoButton";
+
+            const titleHeading = document.createElement("h2");
+            titleHeading.className = "outletName";
+            titleHeading.textContent = outlet.name;
+
+            const locationText = document.createElement("p");
+            locationText.className = "outletLocation";
+            locationText.textContent = outlet.location;
+
+            const buttonLabel = document.createElement("span");
+            buttonLabel.className = "cta-btn btn-student outletCardBtn";
+            buttonLabel.innerHTML = '<span>Enter Access Key</span><span aria-hidden="true">&rarr;</span>';
+
+            cardBody.appendChild(titleHeading);
+            cardBody.appendChild(locationText);
+            cardBody.appendChild(buttonLabel);
+
+            cardLink.appendChild(imageWrapper);
+            cardLink.appendChild(cardBody);
+            return cardLink;
+        }
+
+        function renderOutletCards() {
+            const outletListElement = document.getElementById("outletList");
+            const outlets = window.TIME_TELLER_OUTLETS || [];
+
+            if (outlets.length === 0) {
+                outletListElement.innerHTML = '<p class="empty-state">No campus outlets are configured yet.</p>';
+                return;
+            }
+
+            for (const outlet of outlets) {
+                const card = createOutletCard(outlet);
+                outletListElement.appendChild(card);
+            }
+        }
+
+        renderOutletCards();
+    </script>
+</body>
+</html>

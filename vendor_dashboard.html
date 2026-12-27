@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Operator Dashboard — Project Time Teller</title>
+    <link rel="stylesheet" href="pageStyle.css">
+</head>
+<body>
+    <!-- 1. TOP HEADER BAR -->
+    <header class="site-header">
+        <div class="header-inner">
+            <a href="index.html" class="brand">
+                <div class="brand-logo-wrap">
+                    <img src="assets/logos/NIT_LOGO.jpg" alt="NIT Warangal Logo" class="brand-logo">
+                </div>
+                <div class="brand-text">
+                    <span class="brand-title">PROJECT TIME TELLER</span>
+                    <span class="brand-subtitle">Outlet Operator Dashboard</span>
+                </div>
+            </a>
+
+            <nav class="header-nav header-nav-always" aria-label="Operator navigation">
+                <a href="vendor_select.html" class="nav-link nav-back">&larr; Switch Outlet</a>
+                <a href="student_dashboard.html" class="nav-link" id="previewPublicLink">View Public Page</a>
+            </nav>
+        </div>
+    </header>
+
+    <!-- 2. MAIN PAGE CONTENT -->
+    <main class="page-main page-main-top">
+        <!-- 2A. Fallback Card (shown only if no valid ?outlet= ID is in the URL) -->
+        <section id="missingDashOutletState" class="portalCard missing-outlet-card" hidden>
+            <h1 class="hero-title">No Outlet Selected</h1>
+            <p class="hero-subtitle">
+                Please select your outlet and verify your access key to open your dashboard.
+            </p>
+            <a href="vendor_select.html" class="cta-btn btn-student">
+                <span>&larr; Choose Your Outlet</span>
+            </a>
+        </section>
+
+        <!-- 2B. Operator Update Card -->
+        <section id="operatorDashWorkspace" class="operatorDashWrap" aria-label="Update outlet status" hidden>
+            <div class="portalCard operatorDashCard">
+                <!-- Outlet Identity Header -->
+                <div class="dashOutletHeader">
+                    <div class="dashOutletText">
+                        <span class="selectedBadge">Assigned Outlet</span>
+                        <h1 id="dashOutletName" class="dashOutletTitle">Outlet Name</h1>
+                        <p id="dashOutletMeta" class="dashOutletMeta">Category &bull; Location</p>
+                        <p id="dashCurrentSummary" class="dashCurrentSummary">
+                            Currently: Open &bull; Confirmed just now
+                        </p>
+                    </div>
+                    <div class="dashOutletThumb">
+                        <img id="dashOutletImage" src="../Logos/STALL_LOGO.jpg" alt="Outlet photo">
+                    </div>
+                </div>
+
+                <form id="operatorUpdateForm" class="operatorForm" novalidate>
+                    <!-- 1. Loud & Clear Operational Status Buttons (FR-021, FR-022) -->
+                    <fieldset class="dashFieldGroup">
+                        <legend class="dashQuestion">1. What is your outlet status right now?</legend>
+                        <div class="statusButtonGrid" role="radiogroup" aria-label="Operational status">
+                            <button type="button" class="statusChoiceBtn tone-open" data-status="OPEN" aria-pressed="false">
+                                <span class="choiceIndicator" aria-hidden="true"></span>
+                                <span class="choiceTitle">OPEN NOW</span>
+                                <span class="choiceHint">Serving students</span>
+                            </button>
+
+                            <button type="button" class="statusChoiceBtn tone-break" data-status="ON_BREAK" aria-pressed="false">
+                                <span class="choiceIndicator" aria-hidden="true"></span>
+                                <span class="choiceTitle">ON BREAK</span>
+                                <span class="choiceHint">Back shortly</span>
+                            </button>
+
+                            <button type="button" class="statusChoiceBtn tone-closed" data-status="CLOSED" aria-pressed="false">
+                                <span class="choiceIndicator" aria-hidden="true"></span>
+                                <span class="choiceTitle">CLOSED</span>
+                                <span class="choiceHint">Closed for now</span>
+                            </button>
+
+                            <button type="button" class="statusChoiceBtn tone-holiday" data-status="TEMPORARILY_CLOSED" aria-pressed="false">
+                                <span class="choiceIndicator" aria-hidden="true"></span>
+                                <span class="choiceTitle">HOLIDAY / OFF</span>
+                                <span class="choiceHint">Closed today</span>
+                            </button>
+                        </div>
+                    </fieldset>
+
+                    <!-- 2. Service Condition (FR-006) -->
+                    <fieldset class="dashFieldGroup" id="serviceFieldGroup">
+                        <legend class="dashQuestion">
+                            2. Service Condition
+                            <span id="serviceDisabledNote" class="optionalNote" hidden>(Only needed when Open)</span>
+                        </legend>
+                        <div class="pillChoiceRow" role="radiogroup" aria-label="Service condition">
+                            <button type="button" class="pillChoiceBtn tone-open" data-service="NORMAL" aria-pressed="false">
+                                <span class="pillDot" aria-hidden="true"></span>
+                                <span>Normal</span>
+                            </button>
+                            <button type="button" class="pillChoiceBtn tone-break" data-service="PARTIALLY_AVAILABLE" aria-pressed="false">
+                                <span class="pillDot" aria-hidden="true"></span>
+                                <span>Partially Available</span>
+                            </button>
+                            <button type="button" class="pillChoiceBtn tone-closed" data-service="SERVICE_UNAVAILABLE" aria-pressed="false">
+                                <span class="pillDot" aria-hidden="true"></span>
+                                <span>Service Unavailable</span>
+                            </button>
+                        </div>
+                    </fieldset>
+
+                    <!-- 3. Optional Crowd / Queue Level (FR-024) -->
+                    <fieldset class="dashFieldGroup" id="crowdFieldGroup">
+                        <legend class="dashQuestion">
+                            3. Live Crowd / Queue
+                            <span class="optionalNote">(Optional — tap again to clear)</span>
+                        </legend>
+                        <div class="pillChoiceRow" role="radiogroup" aria-label="Crowd level">
+                            <button type="button" class="pillChoiceBtn tone-open" data-crowd="LOW" aria-pressed="false">
+                                <span class="pillDot" aria-hidden="true"></span>
+                                <span>Low Queue</span>
+                            </button>
+                            <button type="button" class="pillChoiceBtn tone-break" data-crowd="MODERATE" aria-pressed="false">
+                                <span class="pillDot" aria-hidden="true"></span>
+                                <span>Moderate</span>
+                            </button>
+                            <button type="button" class="pillChoiceBtn tone-closed" data-crowd="HIGH" aria-pressed="false">
+                                <span class="pillDot" aria-hidden="true"></span>
+                                <span>Heavy Queue</span>
+                            </button>
+                        </div>
+                    </fieldset>
+
+                    <!-- 4. Operator Announcement (FR-025, FR-026) -->
+                    <!-- Future outlet-specific quick templates (e.g., powercut, item stock) can render right above this input -->
+                    <div class="dashFieldGroup">
+                        <div class="labelActionRow">
+                            <label for="announcementInput" class="dashQuestion">
+                                4. Short Message for Students <span class="optionalNote">(Optional)</span>
+                            </label>
+                            <button type="button" id="clearNoteBtn" class="clearTextBtn" hidden>Clear message</button>
+                        </div>
+                        <textarea
+                            id="announcementInput"
+                            class="dashTextarea"
+                            rows="2"
+                            maxlength="140"
+                            placeholder="Example: Back at 4:30 PM, or only B/W printing available today."
+                        ></textarea>
+                        <div class="textareaMeta">
+                            <span>Shown on your public outlet page</span>
+                            <span id="charCount">0 / 140</span>
+                        </div>
+                    </div>
+
+                    <!-- Feedback banner (FR-037, FR-038, FR-042) -->
+                    <div id="dashFeedback" class="dashFeedback" role="status" aria-live="polite" hidden></div>
+
+                    <!-- Primary Publish Button (FR-028, FR-029) -->
+                    <button type="submit" id="publishBtn" class="cta-btn publishBtn">
+                        <span>Publish Update</span>
+                        <span aria-hidden="true">&rarr;</span>
+                    </button>
+
+                    <p id="dashSyncLine" class="dashSyncLine">
+                        Last confirmed: Not confirmed yet
+                    </p>
+                </form>
+            </div>
+        </section>
+    </main>
+
+    <!-- 3. FOOTER -->
+    <footer class="site-footer">
+        <div class="footer-status">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span>Changes update the public campus directory</span>
+        </div>
+        <p class="footer-meta">NITW Campus Pilot &bull; Project Time Teller v1.0</p>
+    </footer>
+
+    <!-- 4. SCRIPTS: Load outlet data, handle button choices, and save updates -->
+    <script src="outlets-data.js"></script>
+    <script>
+        let currentStatus = "OPEN";
+        let currentService = "NORMAL";
+        let currentCrowd = null;
+
+        function getSelectedOutletFromUrl() {
+            const urlParams = new URLSearchParams(window.location.search);
+            const outletId = urlParams.get("outlet");
+
+            if (typeof window.getOutletById !== "function") {
+                return null;
+            }
+            return window.getOutletById(outletId);
+        }
+
+        function displayOutletIdentity(outlet) {
+            document.title = "Dashboard: " + outlet.name + " — Project Time Teller";
+            document.getElementById("dashOutletName").textContent = outlet.name;
+            document.getElementById("dashOutletMeta").textContent = outlet.category + " • " + outlet.location;
+
+            const outletImage = document.getElementById("dashOutletImage");
+            outletImage.src = outlet.image;
+            outletImage.alt = outlet.name;
+
+            document.getElementById("previewPublicLink").href =
+                "outlet.html?outlet=" + encodeURIComponent(outlet.id);
+        }
+
+        function updateCharacterCount() {
+            const noteInput = document.getElementById("announcementInput");
+            const charCountLabel = document.getElementById("charCount");
+            const clearNoteButton = document.getElementById("clearNoteBtn");
+
+            const currentLength = noteInput.value.length;
+            charCountLabel.textContent = currentLength + " / 140";
+            clearNoteButton.hidden = (currentLength === 0);
+        }
+
+        function updateButtonGroup(buttons, attributeName, selectedValue, isEnabled) {
+            for (const button of buttons) {
+                button.disabled = !isEnabled;
+
+                const buttonValue = button.getAttribute(attributeName);
+                const isSelected = isEnabled && (buttonValue === selectedValue);
+
+                if (isSelected) {
+                    button.classList.add("is-selected");
+                    button.setAttribute("aria-pressed", "true");
+                } else {
+                    button.classList.remove("is-selected");
+                    button.setAttribute("aria-pressed", "false");
+                }
+            }
+        }
+
+        function updateButtonHighlights() {
+            const statusButtons = document.querySelectorAll("[data-status]");
+            const serviceButtons = document.querySelectorAll("[data-service]");
+            const crowdButtons = document.querySelectorAll("[data-crowd]");
+
+            const serviceGroup = document.getElementById("serviceFieldGroup");
+            const crowdGroup = document.getElementById("crowdFieldGroup");
+            const serviceDisabledNote = document.getElementById("serviceDisabledNote");
+
+            const isOutletOpen = (currentStatus === "OPEN");
+
+            updateButtonGroup(statusButtons, "data-status", currentStatus, true);
+            updateButtonGroup(serviceButtons, "data-service", currentService, isOutletOpen);
+            updateButtonGroup(crowdButtons, "data-crowd", currentCrowd, isOutletOpen);
+
+            if (isOutletOpen) {
+                serviceGroup.classList.remove("is-muted");
+                crowdGroup.classList.remove("is-muted");
+                serviceDisabledNote.hidden = true;
+            } else {
+                serviceGroup.classList.add("is-muted");
+                crowdGroup.classList.add("is-muted");
+                serviceDisabledNote.hidden = false;
+            }
+        }
+
+        function updateConfirmedHeader(outletRecord) {
+            const helpers = window.TIME_TELLER_HELPERS;
+            const statusMeta = helpers.getStatusMeta(outletRecord.operatingStatus);
+            const confirmed = helpers.formatConfirmedTime(outletRecord.lastConfirmedAt);
+
+            const summaryText = document.getElementById("dashCurrentSummary");
+            const syncLineText = document.getElementById("dashSyncLine");
+
+            if (confirmed.relative) {
+                summaryText.textContent = "Currently: " + statusMeta.label + " • Confirmed " + confirmed.relative;
+                syncLineText.textContent = "Last confirmed: " + confirmed.relative + " (" + confirmed.exact + ")";
+            } else {
+                summaryText.textContent = "Currently: " + statusMeta.label;
+                syncLineText.textContent = "Last confirmed: " + confirmed.exact;
+            }
+        }
+
+        function showFeedbackBanner(message, type) {
+            const feedbackBox = document.getElementById("dashFeedback");
+            feedbackBox.textContent = message;
+
+            if (type === "error") {
+                feedbackBox.className = "dashFeedback is-error";
+            } else {
+                feedbackBox.className = "dashFeedback is-success";
+            }
+            feedbackBox.hidden = false;
+        }
+
+        function hideFeedbackBanner() {
+            document.getElementById("dashFeedback").hidden = true;
+        }
+
+        function setupDashboardControls(outlet) {
+            const statusButtons = document.querySelectorAll("[data-status]");
+            const serviceButtons = document.querySelectorAll("[data-service]");
+            const crowdButtons = document.querySelectorAll("[data-crowd]");
+            const noteInput = document.getElementById("announcementInput");
+            const clearNoteButton = document.getElementById("clearNoteBtn");
+            const updateForm = document.getElementById("operatorUpdateForm");
+
+            for (const button of statusButtons) {
+                button.addEventListener("click", function () {
+                    currentStatus = button.getAttribute("data-status");
+                    hideFeedbackBanner();
+                    updateButtonHighlights();
+                });
+            }
+
+            for (const button of serviceButtons) {
+                button.addEventListener("click", function () {
+                    currentService = button.getAttribute("data-service");
+                    hideFeedbackBanner();
+                    updateButtonHighlights();
+                });
+            }
+
+            for (const button of crowdButtons) {
+                button.addEventListener("click", function () {
+                    const clickedCrowd = button.getAttribute("data-crowd");
+                    // Tapping the already selected crowd button clears it
+                    if (currentCrowd === clickedCrowd) {
+                        currentCrowd = null;
+                    } else {
+                        currentCrowd = clickedCrowd;
+                    }
+                    hideFeedbackBanner();
+                    updateButtonHighlights();
+                });
+            }
+
+            noteInput.addEventListener("input", function () {
+                hideFeedbackBanner();
+                updateCharacterCount();
+            });
+
+            clearNoteButton.addEventListener("click", function () {
+                noteInput.value = "";
+                updateCharacterCount();
+                noteInput.focus();
+            });
+
+            updateForm.addEventListener("submit", function (event) {
+                event.preventDefault();
+
+                if (!currentStatus) {
+                    showFeedbackBanner("Please choose an operational status before publishing.", "error");
+                    return;
+                }
+
+                const isOutletOpen = (currentStatus === "OPEN");
+                let finalService = "NOT_APPLICABLE";
+                let finalCrowd = null;
+
+                if (isOutletOpen) {
+                    finalService = currentService;
+                    finalCrowd = currentCrowd;
+                }
+
+                const statusUpdate = {
+                    operatingStatus: currentStatus,
+                    serviceCondition: finalService,
+                    crowdLevel: finalCrowd,
+                    announcement: noteInput.value.trim(),
+                    lastConfirmedAt: new Date().toISOString()
+                };
+
+                // Prototype local save; later replaced by authenticated Supabase update
+                let updatedOutlet = outlet;
+                if (typeof window.savePrototypeOutletStatus === "function") {
+                    updatedOutlet = window.savePrototypeOutletStatus(outlet.id, statusUpdate);
+                } else {
+                    Object.assign(outlet, statusUpdate);
+                }
+
+                const helpers = window.TIME_TELLER_HELPERS;
+                const statusMeta = helpers.getStatusMeta(updatedOutlet.operatingStatus);
+                const serviceMeta = helpers.getServiceMeta(updatedOutlet.serviceCondition, updatedOutlet.operatingStatus);
+
+                updateConfirmedHeader(updatedOutlet);
+
+                if (isOutletOpen) {
+                    showFeedbackBanner(
+                        "Update published! Students now see: " + statusMeta.label + " • Service: " + serviceMeta.label + ".",
+                        "success"
+                    );
+                } else {
+                    showFeedbackBanner(
+                        "Update published! Students now see: " + statusMeta.label + ".",
+                        "success"
+                    );
+                }
+            });
+        }
+
+        function startOperatorDashboard() {
+            const missingState = document.getElementById("missingDashOutletState");
+            const workspace = document.getElementById("operatorDashWorkspace");
+            const outlet = getSelectedOutletFromUrl();
+
+            if (!outlet) {
+                missingState.hidden = false;
+                workspace.hidden = true;
+                return;
+            }
+
+            // Initialize form choices from the outlet's current record
+            currentStatus = outlet.operatingStatus || "OPEN";
+            if (outlet.serviceCondition && outlet.serviceCondition !== "NOT_APPLICABLE") {
+                currentService = outlet.serviceCondition;
+            } else {
+                currentService = "NORMAL";
+            }
+            currentCrowd = outlet.crowdLevel || null;
+
+            document.getElementById("announcementInput").value = outlet.announcement || "";
+
+            displayOutletIdentity(outlet);
+            missingState.hidden = true;
+            workspace.hidden = false;
+
+            setupDashboardControls(outlet);
+            updateCharacterCount();
+            updateButtonHighlights();
+            updateConfirmedHeader(outlet);
+        }
+
+        startOperatorDashboard();
+    </script>
+</body>
+</html>

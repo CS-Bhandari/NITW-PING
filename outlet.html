@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Outlet Details — Project Time Teller</title>
+    <link rel="stylesheet" href="pageStyle.css">
+</head>
+<body>
+    <!-- 1. TOP HEADER BAR -->
+    <header class="site-header">
+        <div class="header-inner">
+            <a href="index.html" class="brand">
+                <div class="brand-logo-wrap">
+                    <img src="assets/logos/NIT_LOGO.jpg" alt="NIT Warangal Logo" class="brand-logo">
+                </div>
+                <div class="brand-text">
+                    <span class="brand-title">PROJECT TIME TELLER</span>
+                    <span class="brand-subtitle">Outlet Details</span>
+                </div>
+            </a>
+
+            <nav class="header-nav header-nav-always" aria-label="Primary navigation">
+                <a href="student_dashboard.html" class="nav-link nav-back">&larr; All Outlets</a>
+            </nav>
+        </div>
+    </header>
+
+    <!-- 2. MAIN PAGE CONTENT -->
+    <main class="page-main page-main-top">
+        <!-- 2A. Fallback Card (shown only if no valid ?outlet= ID is in the URL) -->
+        <section id="missingDetailState" class="portalCard missing-outlet-card" hidden>
+            <h1 class="hero-title">Outlet Not Found</h1>
+            <p class="hero-subtitle">
+                Please choose an outlet from the directory to view its live availability details.
+            </p>
+            <a href="student_dashboard.html" class="cta-btn btn-student">
+                <span>&larr; Back to Campus Outlets</span>
+            </a>
+        </section>
+
+        <!-- 2B. Detailed Outlet View (FR-002 through FR-013) -->
+        <section id="outletDetailWorkspace" class="outletDetailLayout" aria-label="Outlet details" hidden>
+            <!-- Left column: Outlet visual & identity -->
+            <aside class="portalCard detailMediaCard">
+                <div class="detailPhotoFrame">
+                    <img id="detailImage" src="../Logos/STALL_LOGO.jpg" alt="Outlet image">
+                </div>
+                <div class="detailIdentity">
+                    <span id="detailCategory" class="categoryBadge">Category</span>
+                    <h1 id="detailName" class="detailTitle">Outlet Name</h1>
+                    <p id="detailLocation" class="detailLocation">Campus Location</p>
+                </div>
+            </aside>
+
+            <!-- Right column: Live status, hours, confirmation, announcement & refresh -->
+            <article class="portalCard detailInfoCard">
+                <div class="detailTopBar">
+                    <div>
+                        <span class="detailSectionLabel">Current Operational Status</span>
+                        <div class="detailStatusRow">
+                            <span id="detailStatusBadge" class="statusBadge statusBadgeLg">Open</span>
+                            <span id="detailStaleBadge" class="staleBadge" hidden>May be outdated</span>
+                        </div>
+                    </div>
+
+                    <button type="button" id="detailRefreshBtn" class="refreshBtn">
+                        <span class="refreshIcon" aria-hidden="true">&#8635;</span>
+                        <span>Refresh</span>
+                    </button>
+                </div>
+
+                <!-- Structured Info Grid (FR-006, FR-007, FR-008, FR-009, FR-011) -->
+                <dl class="detailSpecsGrid">
+                    <div class="specBox">
+                        <dt>Service Condition</dt>
+                        <dd>
+                            <span id="detailServiceBadge" class="serviceTag">Normal</span>
+                        </dd>
+                    </div>
+
+                    <div class="specBox">
+                        <dt>Crowd / Queue Level</dt>
+                        <dd>
+                            <span id="detailCrowdBadge" class="crowdTag">Not reported</span>
+                        </dd>
+                    </div>
+
+                    <div class="specBox">
+                        <dt>Regular Operating Hours</dt>
+                        <dd>
+                            <span id="detailRegularHours" class="specValue">9:00 AM - 9:00 PM</span>
+                            <span class="specHint">Usual schedule (check live status above)</span>
+                        </dd>
+                    </div>
+
+                    <div class="specBox">
+                        <dt>Last Confirmed by Operator</dt>
+                        <dd>
+                            <span id="detailConfirmedTime" class="specValue">Just now</span>
+                            <span id="detailConfirmedExact" class="specHint"></span>
+                        </dd>
+                    </div>
+                </dl>
+
+                <!-- Operator Announcement (FR-010) -->
+                <div class="announcementBox" aria-label="Operator announcement">
+                    <div class="announcementHeader">
+                        <span class="announcementTitle">Operator Announcement</span>
+                    </div>
+                    <p id="detailAnnouncement" class="announcementText">
+                        No temporary announcements at the moment.
+                    </p>
+                </div>
+
+                <div class="detailFooterActions">
+                    <span id="detailSyncNote" class="syncMeta" aria-live="polite">
+                        Auto-refreshes every 60s
+                    </span>
+                    <a href="student_dashboard.html" class="nav-link nav-back">&larr; Back to All Outlets</a>
+                </div>
+            </article>
+        </section>
+    </main>
+
+    <!-- 3. FOOTER -->
+    <footer class="site-footer">
+        <div class="footer-status">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span>Information is reported directly by the outlet operator</span>
+        </div>
+        <p class="footer-meta">NITW Campus Pilot &bull; Project Time Teller v1.0</p>
+    </footer>
+
+    <!-- 4. SCRIPTS: Load selected outlet details and handle manual + 60s refresh -->
+    <script src="outlets-data.js"></script>
+    <script>
+        const AUTO_REFRESH_MS = 60000;
+        let autoRefreshTimerId = null;
+
+        function getSelectedOutletIdFromUrl() {
+            const urlParams = new URLSearchParams(window.location.search);
+            return urlParams.get("outlet");
+        }
+
+        function findOutletById(outletId) {
+            if (typeof window.getOutletById !== "function") {
+                return null;
+            }
+            return window.getOutletById(outletId);
+        }
+
+        function displayOutletDetails(outlet) {
+            const helpers = window.TIME_TELLER_HELPERS;
+            const statusMeta = helpers.getStatusMeta(outlet.operatingStatus);
+            const serviceMeta = helpers.getServiceMeta(outlet.serviceCondition, outlet.operatingStatus);
+            const crowdMeta = helpers.getCrowdMeta(outlet.crowdLevel, outlet.operatingStatus);
+            const confirmed = helpers.formatConfirmedTime(outlet.lastConfirmedAt);
+
+            document.title = outlet.name + " — Project Time Teller";
+
+            const detailImage = document.getElementById("detailImage");
+            detailImage.src = outlet.image;
+            detailImage.alt = outlet.name;
+
+            document.getElementById("detailCategory").textContent = outlet.category;
+            document.getElementById("detailName").textContent = outlet.name;
+            document.getElementById("detailLocation").textContent = outlet.location;
+
+            const statusBadge = document.getElementById("detailStatusBadge");
+            statusBadge.textContent = statusMeta.label;
+            statusBadge.className = "statusBadge statusBadgeLg tone-" + statusMeta.tone;
+
+            document.getElementById("detailStaleBadge").hidden = !confirmed.isStale;
+
+            const serviceBadge = document.getElementById("detailServiceBadge");
+            serviceBadge.textContent = serviceMeta.label;
+            serviceBadge.className = "serviceTag tone-" + serviceMeta.tone;
+
+            const crowdBadge = document.getElementById("detailCrowdBadge");
+            if (crowdMeta) {
+                crowdBadge.textContent = crowdMeta.label;
+                crowdBadge.className = "crowdTag tone-" + crowdMeta.tone;
+            } else {
+                crowdBadge.textContent = "Not reported";
+                crowdBadge.className = "crowdTag tone-na";
+            }
+
+            const regularHoursText = document.getElementById("detailRegularHours");
+            if (outlet.regularHours) {
+                regularHoursText.textContent = outlet.regularHours;
+            } else {
+                regularHoursText.textContent = "Not listed";
+            }
+
+            const confirmedMain = document.getElementById("detailConfirmedTime");
+            const confirmedExact = document.getElementById("detailConfirmedExact");
+            if (confirmed.relative) {
+                confirmedMain.textContent = confirmed.relative;
+                confirmedExact.textContent = confirmed.exact;
+            } else {
+                confirmedMain.textContent = confirmed.exact;
+                confirmedExact.textContent = "";
+            }
+
+            const announcementBox = document.getElementById("detailAnnouncement");
+            const hasAnnouncement = Boolean(outlet.announcement && outlet.announcement.trim().length > 0);
+            if (hasAnnouncement) {
+                announcementBox.textContent = outlet.announcement;
+                announcementBox.classList.remove("is-empty");
+            } else {
+                announcementBox.textContent = "No temporary announcements from this outlet right now.";
+                announcementBox.classList.add("is-empty");
+            }
+
+            const nowLabel = new Date().toLocaleTimeString([], {
+                hour: "numeric",
+                minute: "2-digit",
+                second: "2-digit"
+            });
+            document.getElementById("detailSyncNote").textContent =
+                "Updated at " + nowLabel + " • Auto-refreshes every 60s";
+        }
+
+        function loadOutletDetailPage(showRefreshSpin) {
+            const missingDetailBox = document.getElementById("missingDetailState");
+            const detailWorkspace = document.getElementById("outletDetailWorkspace");
+            const refreshButton = document.getElementById("detailRefreshBtn");
+
+            const outletId = getSelectedOutletIdFromUrl();
+            const outlet = findOutletById(outletId);
+
+            if (!outlet) {
+                missingDetailBox.hidden = false;
+                detailWorkspace.hidden = true;
+                return;
+            }
+
+            if (showRefreshSpin) {
+                refreshButton.disabled = true;
+                refreshButton.classList.add("is-refreshing");
+            }
+
+            displayOutletDetails(outlet);
+            missingDetailBox.hidden = true;
+            detailWorkspace.hidden = false;
+
+            if (showRefreshSpin) {
+                window.setTimeout(function () {
+                    refreshButton.disabled = false;
+                    refreshButton.classList.remove("is-refreshing");
+                }, 250);
+            }
+        }
+
+        function startDetailAutoRefresh() {
+            if (autoRefreshTimerId !== null) {
+                window.clearInterval(autoRefreshTimerId);
+            }
+            autoRefreshTimerId = window.setInterval(function () {
+                if (!document.hidden) {
+                    loadOutletDetailPage(false);
+                }
+            }, AUTO_REFRESH_MS);
+        }
+
+        function startOutletDetailPage() {
+            const refreshButton = document.getElementById("detailRefreshBtn");
+
+            refreshButton.addEventListener("click", function () {
+                loadOutletDetailPage(true);
+            });
+
+            document.addEventListener("visibilitychange", function () {
+                if (!document.hidden) {
+                    loadOutletDetailPage(false);
+                }
+            });
+
+            loadOutletDetailPage(false);
+            startDetailAutoRefresh();
+        }
+
+        startOutletDetailPage();
+    </script>
+</body>
+</html>
