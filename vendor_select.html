@@ -93,6 +93,7 @@
 
         async function renderOutletCards() {
           const outletListElement = document.getElementById("outletList");
+          outletListElement.innerHTML = '<p class="empty-state">Loading campus outlets...</p>';
           try {
               const outlets = await window.fetchAllOutlets();
 

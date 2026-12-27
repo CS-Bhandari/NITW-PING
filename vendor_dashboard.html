@@ -21,7 +21,7 @@
             </a>
 
             <nav class="header-nav header-nav-always" aria-label="Operator navigation">
-                <a href="vendor_select.html" class="nav-link nav-back">&larr; Switch Outlet</a>
+                <a href="vendor_select.html" class="nav-link nav-back" id="signOutLink">&larr; Sign Out</a>
                 <a href="student_dashboard.html" class="nav-link" id="previewPublicLink">View Public Page</a>
             </nav>
         </div>
@@ -31,8 +31,8 @@
     <main class="page-main page-main-top">
         <!-- 2A. Fallback Card (shown only if no valid ?outlet= ID is in the URL) -->
         <section id="missingDashOutletState" class="portalCard missing-outlet-card" hidden>
-            <h1 class="hero-title">No Outlet Selected</h1>
-            <p class="hero-subtitle">
+            <h1 id="missingDashTitle" class="hero-title">No Outlet Selected</h1>
+            <p id="missingDashMessage" class="hero-subtitle">
                 Please select your outlet and verify your access key to open your dashboard.
             </p>
             <a href="vendor_select.html" class="cta-btn btn-student">
@@ -290,13 +290,19 @@
             document.getElementById("dashFeedback").hidden = true;
         }
 
-        function setupDashboardControls(outlet) {
+        function setupDashboardControls(outlet, accessKey) {
             const statusButtons = document.querySelectorAll("[data-status]");
             const serviceButtons = document.querySelectorAll("[data-service]");
             const crowdButtons = document.querySelectorAll("[data-crowd]");
             const noteInput = document.getElementById("announcementInput");
             const clearNoteButton = document.getElementById("clearNoteBtn");
             const updateForm = document.getElementById("operatorUpdateForm");
+            const publishButton = document.getElementById("publishBtn");
+            const signOutLink = document.getElementById("signOutLink");
+
+            signOutLink.addEventListener("click", function () {
+                window.clearOperatorSession();
+            });
 
             for (const button of statusButtons) {
                 button.addEventListener("click", function () {
@@ -339,7 +345,7 @@
                 noteInput.focus();
             });
 
-            updateForm.addEventListener("submit", function (event) {
+            updateForm.addEventListener("submit", async function (event) {
                 event.preventDefault();
 
                 if (!currentStatus) {
@@ -360,34 +366,49 @@
                     operatingStatus: currentStatus,
                     serviceCondition: finalService,
                     crowdLevel: finalCrowd,
-                    announcement: noteInput.value.trim(),
-                    lastConfirmedAt: new Date().toISOString()
+                    announcement: noteInput.value.trim()
                 };
 
-                // Prototype local save; later replaced by authenticated Supabase update
-                let updatedOutlet = outlet;
-                if (typeof window.savePrototypeOutletStatus === "function") {
-                    updatedOutlet = window.savePrototypeOutletStatus(outlet.id, statusUpdate);
-                } else {
-                    Object.assign(outlet, statusUpdate);
-                }
+                publishButton.disabled = true;
+                publishButton.textContent = "Publishing...";
 
-                const helpers = window.TIME_TELLER_HELPERS;
-                const statusMeta = helpers.getStatusMeta(updatedOutlet.operatingStatus);
-                const serviceMeta = helpers.getServiceMeta(updatedOutlet.serviceCondition, updatedOutlet.operatingStatus);
+                try {
+                    const updatedOutlet = await window.updateOutletStatus(outlet.id, accessKey, statusUpdate);
+                    const helpers = window.TIME_TELLER_HELPERS;
+                    const statusMeta = helpers.getStatusMeta(updatedOutlet.operatingStatus);
+                    const serviceMeta = helpers.getServiceMeta(updatedOutlet.serviceCondition, updatedOutlet.operatingStatus);
 
-                updateConfirmedHeader(updatedOutlet);
+                    updateConfirmedHeader(updatedOutlet);
 
-                if (isOutletOpen) {
-                    showFeedbackBanner(
-                        "Update published! Students now see: " + statusMeta.label + " • Service: " + serviceMeta.label + ".",
-                        "success"
-                    );
-                } else {
-                    showFeedbackBanner(
-                        "Update published! Students now see: " + statusMeta.label + ".",
-                        "success"
-                    );
+                    if (isOutletOpen) {
+                        showFeedbackBanner(
+                            "Update published! Students now see: " + statusMeta.label + " • Service: " + serviceMeta.label + ".",
+                            "success"
+                        );
+                    } else {
+                        showFeedbackBanner(
+                            "Update published! Students now see: " + statusMeta.label + ".",
+                            "success"
+                        );
+                    }
+                } catch (error) {
+                    console.error("Failed to publish outlet update:", error);
+                    const errCode = error && error.code ? error.code : "";
+                    if (errCode === "42501") {
+                        window.clearOperatorSession();
+                        showFeedbackBanner(
+                            "Your access key is invalid or was revoked. Please sign out and verify your key again.",
+                            "error"
+                        );
+                    } else {
+                        showFeedbackBanner(
+                            "Could not publish update to the database. Please check your connection and try again.",
+                            "error"
+                        );
+                    }
+                } finally {
+                    publishButton.disabled = false;
+                    publishButton.innerHTML = '<span>Publish Update</span><span aria-hidden="true">&rarr;</span>';
                 }
             });
         }
@@ -399,8 +420,23 @@
 
         async function startOperatorDashboard() {
             const missingState = document.getElementById("missingDashOutletState");
+            const missingTitle = document.getElementById("missingDashTitle");
+            const missingMessage = document.getElementById("missingDashMessage");
             const workspace = document.getElementById("operatorDashWorkspace");
             const outletId = getOutletIdFromUrl();
+
+            if (!outletId) {
+                missingState.hidden = false;
+                workspace.hidden = true;
+                return;
+            }
+
+            // Require a verified key for this exact outlet in the current browser tab
+            const sessionKey = window.getOperatorSessionKey(outletId);
+            if (!sessionKey) {
+                window.location.replace("vendor_verify.html?outlet=" + encodeURIComponent(outletId));
+                return;
+            }
 
             try {
                 const outlet = await window.fetchOutletById(outletId);
@@ -426,12 +462,14 @@
                 missingState.hidden = true;
                 workspace.hidden = false;
 
-                setupDashboardControls(outlet);
+                setupDashboardControls(outlet, sessionKey);
                 updateCharacterCount();
                 updateButtonHighlights();
                 updateConfirmedHeader(outlet);
             } catch (error) {
                 console.error("Failed to load operator dashboard:", error);
+                missingTitle.textContent = "Unable to Connect";
+                missingMessage.textContent = "Could not load your outlet status right now. Please check your internet connection and refresh.";
                 missingState.hidden = false;
                 workspace.hidden = true;
             }

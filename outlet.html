@@ -31,8 +31,8 @@
     <main class="page-main page-main-top">
         <!-- 2A. Fallback Card (shown only if no valid ?outlet= ID is in the URL) -->
         <section id="missingDetailState" class="portalCard missing-outlet-card" hidden>
-            <h1 class="hero-title">Outlet Not Found</h1>
-            <p class="hero-subtitle">
+            <h1 id="missingDetailTitle" class="hero-title">Outlet Not Found</h1>
+            <p id="missingDetailMessage" class="hero-subtitle">
                 Please choose an outlet from the directory to view its live availability details.
             </p>
             <a href="student_dashboard.html" class="cta-btn btn-student">
@@ -221,10 +221,20 @@
 
         async function loadOutletDetailPage(showRefreshSpin) {
             const missingDetailBox = document.getElementById("missingDetailState");
+            const missingDetailTitle = document.getElementById("missingDetailTitle");
+            const missingDetailMessage = document.getElementById("missingDetailMessage");
             const detailWorkspace = document.getElementById("outletDetailWorkspace");
             const refreshButton = document.getElementById("detailRefreshBtn");
 
             const outletId = getSelectedOutletIdFromUrl();
+
+            if (!outletId) {
+                missingDetailTitle.textContent = "Outlet Not Found";
+                missingDetailMessage.textContent = "Please choose an outlet from the directory to view its live availability details.";
+                missingDetailBox.hidden = false;
+                detailWorkspace.hidden = true;
+                return;
+            }
 
             if (showRefreshSpin) {
                 refreshButton.disabled = true;
@@ -235,6 +245,8 @@
                 const outlet = await window.fetchOutletById(outletId);
 
                 if (!outlet) {
+                    missingDetailTitle.textContent = "Outlet Not Found";
+                    missingDetailMessage.textContent = "Please choose an outlet from the directory to view its live availability details.";
                     missingDetailBox.hidden = false;
                     detailWorkspace.hidden = true;
                     return;
@@ -245,6 +257,8 @@
                 detailWorkspace.hidden = false;
             } catch (error) {
                 console.error("Failed to load outlet details:", error);
+                missingDetailTitle.textContent = "Unable to Load Outlet";
+                missingDetailMessage.textContent = "Please check your internet connection and try again.";
                 missingDetailBox.hidden = false;
                 detailWorkspace.hidden = true;
             } finally {

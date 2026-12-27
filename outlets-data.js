@@ -38,7 +38,7 @@ function mapOutletRow(row) {
         operatingStatus: status ? status.operating_status : "CLOSED",
         serviceCondition: status ? status.service_condition : "NOT_APPLICABLE",
         crowdLevel: status ? status.crowd_level : null,
-        announcement: status ? status.announcement : "",
+        announcement: status ? (status.announcement || "") : "",
         lastConfirmedAt: status ? status.last_confirmed_at : null
     };
 }
@@ -76,6 +76,83 @@ window.fetchOutletById = async function fetchOutletById(outletId) {
     }
 
     return data ? mapOutletRow(data) : null;
+};
+
+// Operator key verification & live status update via server-side PostgreSQL RPC functions.
+// public.operator_keys stays locked, and public.outlet_status stays read-only for anon.
+const OPERATOR_SESSION_STORAGE_KEY = "time_teller_operator_session_v1";
+
+window.saveOperatorSession = function saveOperatorSession(outletId, accessKey) {
+    try {
+        const sessionData = {
+            outletId: outletId,
+            accessKey: accessKey
+        };
+        window.sessionStorage.setItem(OPERATOR_SESSION_STORAGE_KEY, JSON.stringify(sessionData));
+    } catch (error) {
+        // Ignore storage errors if blocked
+    }
+};
+
+window.getOperatorSessionKey = function getOperatorSessionKey(outletId) {
+    try {
+        const raw = window.sessionStorage.getItem(OPERATOR_SESSION_STORAGE_KEY);
+        if (!raw) {
+            return null;
+        }
+        const sessionData = JSON.parse(raw);
+        if (!sessionData || sessionData.outletId !== outletId || !sessionData.accessKey) {
+            return null;
+        }
+        return sessionData.accessKey;
+    } catch (error) {
+        return null;
+    }
+};
+
+window.clearOperatorSession = function clearOperatorSession() {
+    try {
+        window.sessionStorage.removeItem(OPERATOR_SESSION_STORAGE_KEY);
+    } catch (error) {
+        // Ignore storage errors
+    }
+};
+
+window.verifyOperatorKey = async function verifyOperatorKey(outletId, accessKey) {
+    const { data, error } = await window.supabaseClient.rpc("verify_operator_key", {
+        p_outlet_id: outletId,
+        p_access_key: accessKey
+    });
+
+    if (error) {
+        throw error;
+    }
+
+    return data === true;
+};
+
+window.updateOutletStatus = async function updateOutletStatus(outletId, accessKey, statusUpdate) {
+    const { data, error } = await window.supabaseClient.rpc("update_outlet_status", {
+        p_outlet_id: outletId,
+        p_access_key: accessKey,
+        p_operating_status: statusUpdate.operatingStatus,
+        p_service_condition: statusUpdate.serviceCondition,
+        p_crowd_level: statusUpdate.crowdLevel,
+        p_announcement: statusUpdate.announcement
+    });
+
+    if (error) {
+        throw error;
+    }
+
+    return {
+        id: data.outlet_id,
+        operatingStatus: data.operating_status,
+        serviceCondition: data.service_condition,
+        crowdLevel: data.crowd_level,
+        announcement: data.announcement || "",
+        lastConfirmedAt: data.last_confirmed_at
+    };
 };
 
 

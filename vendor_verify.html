@@ -30,8 +30,8 @@
     <main class="page-main page-main-top">
         <!-- 2A. Fallback Card (shown only if no valid ?outlet= ID is in the URL) -->
         <section id="missingOutletState" class="portalCard missing-outlet-card" hidden>
-            <h1 class="hero-title">No Outlet Selected</h1>
-            <p class="hero-subtitle">
+            <h1 id="missingOutletTitle" class="hero-title">No Outlet Selected</h1>
+            <p id="missingOutletMessage" class="hero-subtitle">
                 Please choose your campus outlet first so we can verify the right access key.
             </p>
             <a href="vendor_select.html" class="cta-btn btn-student">
@@ -76,7 +76,7 @@
                             placeholder="Enter key"
                             autocomplete="off"
                             inputmode="text"
-                            maxlength="16"
+                            maxlength="64"
                             required
                         >
                         <button
@@ -168,8 +168,9 @@
 
         function setupFormSubmit(outlet, keyInput, feedbackBox) {
             const verifyForm = document.getElementById("verifyKeyForm");
+            const submitButton = verifyForm.querySelector(".verifySubmitBtn");
 
-            verifyForm.addEventListener("submit", function (event) {
+            verifyForm.addEventListener("submit", async function (event) {
                 event.preventDefault();
                 const enteredKey = keyInput.value.trim();
 
@@ -179,27 +180,36 @@
                     return;
                 }
 
-                // Temporary local frontend-dev check (replace with Supabase Edge Function verification later):
-                if (enteredKey === "password") {
+                submitButton.disabled = true;
+                submitButton.textContent = "Verifying...";
+
+                try {
+                    const isValid = await window.verifyOperatorKey(outlet.id, enteredKey);
+
+                    if (!isValid) {
+                        showFeedbackMessage(
+                            feedbackBox,
+                            "Invalid or revoked access key for " + outlet.name + ". Please check your key and try again.",
+                            "error"
+                        );
+                        keyInput.focus();
+                        return;
+                    }
+
+                    // Keep the verified key only in this browser tab's sessionStorage
+                    window.saveOperatorSession(outlet.id, enteredKey);
                     window.location.href = "vendor_dashboard.html?outlet=" + encodeURIComponent(outlet.id);
-                    return;
+                } catch (error) {
+                    console.error("Key verification failed:", error);
+                    showFeedbackMessage(
+                        feedbackBox,
+                        "Unable to verify key right now. Please check your connection (and ensure Supabase migration 0002 is applied).",
+                        "error"
+                    );
+                } finally {
+                    submitButton.disabled = false;
+                    submitButton.innerHTML = '<span>Open Outlet Dashboard</span><span aria-hidden="true">&rarr;</span>';
                 }
-
-                showFeedbackMessage(feedbackBox, "Invalid access key. Please check your key and try again.", "error");
-                keyInput.focus();
-
-                /*
-                 * Backend hook placeholder (uncomment & replace temporary check above when Supabase is wired):
-                 * Send { outlet_id: outlet.id, access_key: enteredKey }
-                 * to a Supabase Edge Function for server-side verification before
-                 * opening vendor_dashboard.html?outlet=<id>.
-                 *
-                 * showFeedbackMessage(
-                 *     feedbackBox,
-                 *     "Key captured for " + outlet.name + ". Server verification will connect once the Operator Dashboard and database are linked.",
-                 *     "info"
-                 * );
-                 */
             });
         }
 
@@ -210,8 +220,16 @@
 
         async function startVerificationPage() {
             const missingState = document.getElementById("missingOutletState");
+            const missingTitle = document.getElementById("missingOutletTitle");
+            const missingMessage = document.getElementById("missingOutletMessage");
             const workspace = document.getElementById("verifyWorkspace");
             const outletId = getOutletIdFromUrl();
+
+            if (!outletId) {
+                missingState.hidden = false;
+                workspace.hidden = true;
+                return;
+            }
 
             try {
                 const outlet = await window.fetchOutletById(outletId);
@@ -234,6 +252,8 @@
                 setupFormSubmit(outlet, keyInput, feedbackBox);
             } catch (error) {
                 console.error("Failed to load outlet for verification:", error);
+                missingTitle.textContent = "Unable to Connect";
+                missingMessage.textContent = "Could not load outlet details right now. Please check your internet connection and try again.";
                 missingState.hidden = false;
                 workspace.hidden = true;
             }

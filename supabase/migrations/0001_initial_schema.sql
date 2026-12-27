@@ -103,3 +103,9 @@ CREATE POLICY "Public can read active outlet status"
 -- 4. No policies at all on operator_keys, PLUS explicit privilege revocation.
 --    Only server-side Edge Functions (using service_role) can access this table.
 REVOKE ALL ON public.operator_keys FROM anon, authenticated;
+
+
+-- Grant Layer 1 read-only privileges ONLY on the two public tables
+GRANT USAGE ON SCHEMA public TO anon, authenticated;
+GRANT SELECT ON TABLE public.outlets TO anon, authenticated;
+GRANT SELECT ON TABLE public.outlet_status TO anon, authenticated;
