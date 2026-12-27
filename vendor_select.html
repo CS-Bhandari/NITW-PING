@@ -48,6 +48,8 @@
     </footer>
 
     <!-- 4. SCRIPTS: Load outlet list, then draw one card per outlet -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="supabase-config.js"></script>
     <script src="outlets-data.js"></script>
     <script>
         function createOutletCard(outlet) {
@@ -89,20 +91,26 @@
             return cardLink;
         }
 
-        function renderOutletCards() {
-            const outletListElement = document.getElementById("outletList");
-            const outlets = window.TIME_TELLER_OUTLETS || [];
+        async function renderOutletCards() {
+          const outletListElement = document.getElementById("outletList");
+          try {
+              const outlets = await window.fetchAllOutlets();
 
-            if (outlets.length === 0) {
-                outletListElement.innerHTML = '<p class="empty-state">No campus outlets are configured yet.</p>';
-                return;
-            }
+              if (outlets.length === 0) {
+                  outletListElement.innerHTML = '<p class="empty-state">No campus outlets are configured yet.</p>';
+                  return;
+              }
 
-            for (const outlet of outlets) {
-                const card = createOutletCard(outlet);
-                outletListElement.appendChild(card);
-            }
-        }
+              outletListElement.innerHTML = "";
+              for (const outlet of outlets) {
+                  const card = createOutletCard(outlet);
+                  outletListElement.appendChild(card);
+              }
+          } catch (error) {
+              console.error("Failed to load outlets:", error);
+              outletListElement.innerHTML = '<p class="empty-state">Unable to load outlets. Please refresh and try again.</p>';
+          }
+      }
 
         renderOutletCards();
     </script>

@@ -54,7 +54,7 @@
                         </p>
                     </div>
                     <div class="dashOutletThumb">
-                        <img id="dashOutletImage" src="../Logos/STALL_LOGO.jpg" alt="Outlet photo">
+                        <img id="dashOutletImage" src="assets/logos/STALL_LOGO.jpg" alt="Outlet photo">
                     </div>
                 </div>
 
@@ -182,21 +182,14 @@
     </footer>
 
     <!-- 4. SCRIPTS: Load outlet data, handle button choices, and save updates -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="supabase-config.js"></script>
     <script src="outlets-data.js"></script>
     <script>
         let currentStatus = "OPEN";
         let currentService = "NORMAL";
         let currentCrowd = null;
 
-        function getSelectedOutletFromUrl() {
-            const urlParams = new URLSearchParams(window.location.search);
-            const outletId = urlParams.get("outlet");
-
-            if (typeof window.getOutletById !== "function") {
-                return null;
-            }
-            return window.getOutletById(outletId);
-        }
 
         function displayOutletIdentity(outlet) {
             document.title = "Dashboard: " + outlet.name + " — Project Time Teller";
@@ -399,38 +392,50 @@
             });
         }
 
-        function startOperatorDashboard() {
-            const missingState = document.getElementById("missingDashOutletState");
-            const workspace = document.getElementById("operatorDashWorkspace");
-            const outlet = getSelectedOutletFromUrl();
-
-            if (!outlet) {
-                missingState.hidden = false;
-                workspace.hidden = true;
-                return;
-            }
-
-            // Initialize form choices from the outlet's current record
-            currentStatus = outlet.operatingStatus || "OPEN";
-            if (outlet.serviceCondition && outlet.serviceCondition !== "NOT_APPLICABLE") {
-                currentService = outlet.serviceCondition;
-            } else {
-                currentService = "NORMAL";
-            }
-            currentCrowd = outlet.crowdLevel || null;
-
-            document.getElementById("announcementInput").value = outlet.announcement || "";
-
-            displayOutletIdentity(outlet);
-            missingState.hidden = true;
-            workspace.hidden = false;
-
-            setupDashboardControls(outlet);
-            updateCharacterCount();
-            updateButtonHighlights();
-            updateConfirmedHeader(outlet);
+        function getOutletIdFromUrl() {
+            const urlParams = new URLSearchParams(window.location.search);
+            return urlParams.get("outlet");
         }
 
+        async function startOperatorDashboard() {
+            const missingState = document.getElementById("missingDashOutletState");
+            const workspace = document.getElementById("operatorDashWorkspace");
+            const outletId = getOutletIdFromUrl();
+
+            try {
+                const outlet = await window.fetchOutletById(outletId);
+
+                if (!outlet) {
+                    missingState.hidden = false;
+                    workspace.hidden = true;
+                    return;
+                }
+
+                // Initialize form choices from the outlet's current record
+                currentStatus = outlet.operatingStatus || "OPEN";
+                if (outlet.serviceCondition && outlet.serviceCondition !== "NOT_APPLICABLE") {
+                    currentService = outlet.serviceCondition;
+                } else {
+                    currentService = "NORMAL";
+                }
+                currentCrowd = outlet.crowdLevel || null;
+
+                document.getElementById("announcementInput").value = outlet.announcement || "";
+
+                displayOutletIdentity(outlet);
+                missingState.hidden = true;
+                workspace.hidden = false;
+
+                setupDashboardControls(outlet);
+                updateCharacterCount();
+                updateButtonHighlights();
+                updateConfirmedHeader(outlet);
+            } catch (error) {
+                console.error("Failed to load operator dashboard:", error);
+                missingState.hidden = false;
+                workspace.hidden = true;
+            }
+        }
         startOperatorDashboard();
     </script>
 </body>

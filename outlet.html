@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Outlet Details — Project Time Teller</title>
     <link rel="stylesheet" href="pageStyle.css">
+
 </head>
 <body>
     <!-- 1. TOP HEADER BAR -->
@@ -44,7 +45,7 @@
             <!-- Left column: Outlet visual & identity -->
             <aside class="portalCard detailMediaCard">
                 <div class="detailPhotoFrame">
-                    <img id="detailImage" src="../Logos/STALL_LOGO.jpg" alt="Outlet image">
+                    <img id="detailImage" src="assets/logos/STALL_LOGO.jpg" alt="Outlet image">
                 </div>
                 <div class="detailIdentity">
                     <span id="detailCategory" class="categoryBadge">Category</span>
@@ -133,6 +134,8 @@
     </footer>
 
     <!-- 4. SCRIPTS: Load selected outlet details and handle manual + 60s refresh -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="supabase-config.js"></script>
     <script src="outlets-data.js"></script>
     <script>
         const AUTO_REFRESH_MS = 60000;
@@ -143,12 +146,6 @@
             return urlParams.get("outlet");
         }
 
-        function findOutletById(outletId) {
-            if (typeof window.getOutletById !== "function") {
-                return null;
-            }
-            return window.getOutletById(outletId);
-        }
 
         function displayOutletDetails(outlet) {
             const helpers = window.TIME_TELLER_HELPERS;
@@ -222,34 +219,41 @@
                 "Updated at " + nowLabel + " • Auto-refreshes every 60s";
         }
 
-        function loadOutletDetailPage(showRefreshSpin) {
+        async function loadOutletDetailPage(showRefreshSpin) {
             const missingDetailBox = document.getElementById("missingDetailState");
             const detailWorkspace = document.getElementById("outletDetailWorkspace");
             const refreshButton = document.getElementById("detailRefreshBtn");
 
             const outletId = getSelectedOutletIdFromUrl();
-            const outlet = findOutletById(outletId);
-
-            if (!outlet) {
-                missingDetailBox.hidden = false;
-                detailWorkspace.hidden = true;
-                return;
-            }
 
             if (showRefreshSpin) {
                 refreshButton.disabled = true;
                 refreshButton.classList.add("is-refreshing");
             }
 
-            displayOutletDetails(outlet);
-            missingDetailBox.hidden = true;
-            detailWorkspace.hidden = false;
+            try {
+                const outlet = await window.fetchOutletById(outletId);
 
-            if (showRefreshSpin) {
-                window.setTimeout(function () {
-                    refreshButton.disabled = false;
-                    refreshButton.classList.remove("is-refreshing");
-                }, 250);
+                if (!outlet) {
+                    missingDetailBox.hidden = false;
+                    detailWorkspace.hidden = true;
+                    return;
+                }
+
+                displayOutletDetails(outlet);
+                missingDetailBox.hidden = true;
+                detailWorkspace.hidden = false;
+            } catch (error) {
+                console.error("Failed to load outlet details:", error);
+                missingDetailBox.hidden = false;
+                detailWorkspace.hidden = true;
+            } finally {
+                if (showRefreshSpin) {
+                    window.setTimeout(function () {
+                        refreshButton.disabled = false;
+                        refreshButton.classList.remove("is-refreshing");
+                    }, 250);
+                }
             }
         }
 

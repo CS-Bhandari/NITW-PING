@@ -43,7 +43,7 @@
         <section id="verifyWorkspace" class="verifyLayout" aria-label="Outlet key verification" hidden>
             <aside class="portalCard selectedOutletCard" aria-label="Selected outlet details">
                 <div class="selectedOutletPhoto">
-                    <img id="selectedOutletImage" src="../Logos/STALL_LOGO.jpg" alt="Selected outlet">
+                    <img id="selectedOutletImage" src="assets/logos/STALL_LOGO.jpg" alt="Selected outlet">
                 </div>
                 <div class="selectedOutletInfo">
                     <span class="selectedBadge">Selected Outlet</span>
@@ -55,7 +55,7 @@
             <div class="portalCard accessKeyInterface">
                 <div class="verifyHeader">
                     <div class="lockLogoWrap">
-                        <img src="../Logos/LOCK_LOGO.jpg" alt="Access Key Lock" class="lockLogo">
+                        <img src="assets/logos/LOCK_LOGO.jpg" alt="Access Key Lock" class="lockLogo">
                     </div>
                     <h2>Enter Your Access Key</h2>
                     <p id="verifyPromptText">
@@ -115,17 +115,11 @@
     </footer>
 
     <!-- 4. SCRIPTS: Load outlet list, sync selected outlet, and handle key check -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="supabase-config.js"></script>
     <script src="outlets-data.js"></script>
     <script>
-        function getSelectedOutletFromUrl() {
-            const urlParams = new URLSearchParams(window.location.search);
-            const outletId = urlParams.get("outlet");
 
-            if (typeof window.getOutletById !== "function") {
-                return null;
-            }
-            return window.getOutletById(outletId);
-        }
 
         function displaySelectedOutlet(outlet) {
             document.title = "Verify Key: " + outlet.name + " — Project Time Teller";
@@ -209,27 +203,40 @@
             });
         }
 
-        function startVerificationPage() {
+        function getOutletIdFromUrl() {
+            const urlParams = new URLSearchParams(window.location.search);
+            return urlParams.get("outlet");
+        }
+
+        async function startVerificationPage() {
             const missingState = document.getElementById("missingOutletState");
             const workspace = document.getElementById("verifyWorkspace");
-            const outlet = getSelectedOutletFromUrl();
+            const outletId = getOutletIdFromUrl();
 
-            if (!outlet) {
+            try {
+                const outlet = await window.fetchOutletById(outletId);
+
+                if (!outlet) {
+                    missingState.hidden = false;
+                    workspace.hidden = true;
+                    return;
+                }
+
+                displaySelectedOutlet(outlet);
+                missingState.hidden = true;
+                workspace.hidden = false;
+
+                const keyInput = document.getElementById("accessKeyInput");
+                const toggleButton = document.getElementById("toggleKeyBtn");
+                const feedbackBox = document.getElementById("verifyFeedback");
+
+                setupShowHideToggle(keyInput, toggleButton);
+                setupFormSubmit(outlet, keyInput, feedbackBox);
+            } catch (error) {
+                console.error("Failed to load outlet for verification:", error);
                 missingState.hidden = false;
                 workspace.hidden = true;
-                return;
             }
-
-            displaySelectedOutlet(outlet);
-            missingState.hidden = true;
-            workspace.hidden = false;
-
-            const keyInput = document.getElementById("accessKeyInput");
-            const toggleButton = document.getElementById("toggleKeyBtn");
-            const feedbackBox = document.getElementById("verifyFeedback");
-
-            setupShowHideToggle(keyInput, toggleButton);
-            setupFormSubmit(outlet, keyInput, feedbackBox);
         }
 
         startVerificationPage();

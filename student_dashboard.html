@@ -81,6 +81,8 @@
     </footer>
 
     <!-- 4. SCRIPTS: Load outlet data, render cards, and handle manual + 60s refresh -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="supabase-config.js"></script>
     <script src="outlets-data.js"></script>
     <script>
         const AUTO_REFRESH_MS = 60000;
@@ -243,7 +245,7 @@
             syncTimeLabel.textContent = "Last synced at " + nowLabel;
         }
 
-        function loadAndDisplayOutlets(showRefreshSpin) {
+        async function loadAndDisplayOutlets(showRefreshSpin) {
             const refreshButton = document.getElementById("refreshBtn");
             const outletListElement = document.getElementById("studentOutletList");
 
@@ -253,7 +255,7 @@
             }
 
             try {
-                const outlets = window.TIME_TELLER_OUTLETS || [];
+                const outlets = await window.fetchAllOutlets();
                 if (outlets.length === 0) {
                     showPageState("empty");
                     updateSyncTimestamp();
@@ -270,6 +272,7 @@
                 showPageState("ready");
                 updateSyncTimestamp();
             } catch (error) {
+                console.error("Failed to fetch outlets:", error);
                 showPageState("error");
             } finally {
                 if (showRefreshSpin) {

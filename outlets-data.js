@@ -1,154 +1,83 @@
 /**
- * Shared campus outlet catalog and live-status mock data for the frontend prototype.
- * Mirrors the planned Supabase `outlets` + `outlet_status` tables so the UI
- * can later swap this static data layer for live database queries.
+ * Live Supabase Data Access Layer for NITW-PING.
+ * Fetches public outlet catalog + operational status from PostgreSQL
+ * and maps snake_case database columns to the UI's camelCase fields.
  */
 
-// 1. DEMO TIMESTAMP HELPER
-function createMinutesAgoIso(minutesAgo) {
-    const millisecondsAgo = minutesAgo * 60 * 1000;
-    return new Date(Date.now() - millisecondsAgo).toISOString();
+const OUTLET_SELECT_QUERY = `
+    id,
+    name,
+    category,
+    location,
+    image_url,
+    regular_hours,
+    display_order,
+    outlet_status (
+        operating_status,
+        service_condition,
+        crowd_level,
+        announcement,
+        last_confirmed_at,
+        updated_at
+    )
+`;
+
+function mapOutletRow(row) {
+    // Handles 1:1 relation whether PostgREST returns an object or a 1-item array
+    const status = Array.isArray(row.outlet_status)
+        ? row.outlet_status[0]
+        : row.outlet_status;
+
+    return {
+        id: row.id,
+        name: row.name,
+        category: row.category,
+        location: row.location,
+        image: row.image_url,
+        regularHours: row.regular_hours,
+        operatingStatus: status ? status.operating_status : "CLOSED",
+        serviceCondition: status ? status.service_condition : "NOT_APPLICABLE",
+        crowdLevel: status ? status.crowd_level : null,
+        announcement: status ? status.announcement : "",
+        lastConfirmedAt: status ? status.last_confirmed_at : null
+    };
 }
 
-// 2. SHARED OUTLET LIST (MOCK DATA FOR PROTOTYPE)
-window.TIME_TELLER_OUTLETS = [
-    {
-        id: "mfc",
-        name: "Madras Filter Coffee",
-        category: "Food & Beverages",
-        location: "Campus Food Street",
-        image: "assets/outlets/MFC.jpg",
-        regularHours: "8:00 AM - 9:00 PM",
-        operatingStatus: "OPEN",
-        serviceCondition: "NORMAL",
-        crowdLevel: "MODERATE",
-        announcement: "Hot filter coffee and evening snacks are available.",
-        lastConfirmedAt: createMinutesAgoIso(8)
-    },
-    {
-        id: "amul",
-        name: "AMUL Outlet",
-        category: "Dairy & Snacks",
-        location: "Campus Food Street",
-        image: "assets/outlets/Amul.jpg",
-        regularHours: "9:00 AM - 9:30 PM",
-        operatingStatus: "OPEN",
-        serviceCondition: "NORMAL",
-        crowdLevel: "LOW",
-        announcement: "",
-        lastConfirmedAt: createMinutesAgoIso(22)
-    },
-    {
-        id: "juice-center",
-        name: "Juice Center",
-        category: "Fresh Juices & Shakes",
-        location: "Campus Food Street",
-        image: "assets/outlets/JuiceCenter.jpg",
-        regularHours: "9:30 AM - 9:00 PM",
-        operatingStatus: "ON_BREAK",
-        serviceCondition: "NOT_APPLICABLE",
-        crowdLevel: null,
-        announcement: "Short afternoon break. Expected to reopen in 20 minutes.",
-        lastConfirmedAt: createMinutesAgoIso(18)
-    },
-    {
-        id: "super-market",
-        name: "Super Market",
-        category: "Daily Needs & Groceries",
-        location: "Campus Shopping Complex",
-        image: "assets/outlets/Mart.jpg",
-        regularHours: "8:30 AM - 9:00 PM",
-        operatingStatus: "TEMPORARILY_CLOSED",
-        serviceCondition: "NOT_APPLICABLE",
-        crowdLevel: null,
-        announcement: "Closed temporarily today for stock replenishment.",
-        lastConfirmedAt: createMinutesAgoIso(195)
-    },
-    {
-        id: "library-photocopy",
-        name: "Library Photocopy",
-        category: "Printing & Stationery",
-        location: "Below Central Library",
-        image: "assets/outlets/Photocopy.jpg",
-        regularHours: "9:00 AM - 6:00 PM",
-        operatingStatus: "OPEN",
-        serviceCondition: "PARTIALLY_AVAILABLE",
-        crowdLevel: "HIGH",
-        announcement: "Colour printer is currently unavailable; B/W photocopying and spiral binding are working.",
-        lastConfirmedAt: createMinutesAgoIso(14)
+// Fetch all active outlets ordered by display_order
+window.fetchAllOutlets = async function fetchAllOutlets() {
+    const { data, error } = await window.supabaseClient
+        .from("outlets")
+        .select(OUTLET_SELECT_QUERY)
+        .eq("is_active", true)
+        .order("display_order", { ascending: true });
+
+    if (error) {
+        throw error;
     }
-];
 
-// 3. LOOKUP & LOCAL DEMO SAVE HELPERS
-const PROTOTYPE_STORAGE_KEY = "time_teller_prototype_status_v1";
+    return (data || []).map(mapOutletRow);
+};
 
-window.getOutletById = function getOutletById(outletId) {
+// Fetch a single active outlet by slug id (e.g., "library-photocopy")
+window.fetchOutletById = async function fetchOutletById(outletId) {
     if (!outletId) {
         return null;
     }
 
-    for (const outlet of window.TIME_TELLER_OUTLETS) {
-        if (outlet.id === outletId) {
-            return outlet;
-        }
+    const { data, error } = await window.supabaseClient
+        .from("outlets")
+        .select(OUTLET_SELECT_QUERY)
+        .eq("id", outletId)
+        .eq("is_active", true)
+        .maybeSingle();
+
+    if (error) {
+        throw error;
     }
-    return null;
+
+    return data ? mapOutletRow(data) : null;
 };
 
-function applySavedOverrides() {
-    try {
-        const rawText = window.localStorage.getItem(PROTOTYPE_STORAGE_KEY);
-        if (!rawText) {
-            return;
-        }
-
-        const savedByOutletId = JSON.parse(rawText);
-        if (!savedByOutletId || typeof savedByOutletId !== "object") {
-            return;
-        }
-
-        for (const outlet of window.TIME_TELLER_OUTLETS) {
-            const savedStatus = savedByOutletId[outlet.id];
-            if (savedStatus && typeof savedStatus === "object") {
-                Object.assign(outlet, savedStatus);
-            }
-        }
-    } catch (error) {
-        // Ignore storage errors (for example, private browsing mode)
-    }
-}
-
-window.savePrototypeOutletStatus = function savePrototypeOutletStatus(outletId, patch) {
-    const targetOutlet = window.getOutletById(outletId);
-    if (!targetOutlet || !patch) {
-        return null;
-    }
-
-    Object.assign(targetOutlet, patch);
-
-    try {
-        const rawText = window.localStorage.getItem(PROTOTYPE_STORAGE_KEY);
-        let allOverrides = {};
-        if (rawText) {
-            allOverrides = JSON.parse(rawText);
-        }
-
-        allOverrides[outletId] = {
-            operatingStatus: targetOutlet.operatingStatus,
-            serviceCondition: targetOutlet.serviceCondition,
-            crowdLevel: targetOutlet.crowdLevel,
-            announcement: targetOutlet.announcement,
-            lastConfirmedAt: targetOutlet.lastConfirmedAt
-        };
-        window.localStorage.setItem(PROTOTYPE_STORAGE_KEY, JSON.stringify(allOverrides));
-    } catch (error) {
-        // Ignore storage errors
-    }
-
-    return targetOutlet;
-};
-
-applySavedOverrides();
 
 // 4. DISPLAY & TIME FORMATTING HELPERS
 const STALE_THRESHOLD_MINUTES = 180; // 3 hours
