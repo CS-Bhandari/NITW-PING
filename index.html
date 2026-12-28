@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Project Time Teller — NITW Campus Outlet Availability</title>
+    <title>NITW PIN-CODE — NITW Campus Outlet Availability</title>
     <link rel="stylesheet" href="pageStyle.css">
     
 </head>
@@ -16,13 +16,15 @@
                     <img src="assets/logos/NIT_LOGO.jpg" alt="NIT Warangal Logo" class="brand-logo">
                 </div>
                 <div class="brand-text">
-                    <span class="brand-title">PROJECT TIME TELLER</span>
-                    <span class="brand-subtitle">NIT Warangal Campus Outlet Tracker</span>
+                    <span class="brand-title">NITW PIN-CODE</span>
+                    <span class="brand-subtitle">
+                        <span class="acronym-letter">P</span>lace <span class="acronym-letter">I</span>nformation &amp; <span class="acronym-letter">N</span>ITW <span class="acronym-letter">C</span>ampus <span class="acronym-letter">O</span>utlets' <span class="acronym-letter">D</span>aily <span class="acronym-letter">E</span>ntries
+                    </span>
                 </div>
             </a>
 
             <nav class="header-nav" aria-label="Primary navigation">
-                <a href="student_dashboard.html" class="nav-link">Live Status Directory</a>
+                <a href="student_dashboard.html" class="nav-link">Outlets Status</a>
                 <a href="vendor_select.html" class="nav-link">Operator Portal</a>
             </nav>
         </div>
@@ -32,13 +34,15 @@
     <main class="page-main">
         <!-- 2A. Welcome Heading & Intro -->
         <section class="hero" aria-labelledby="welcome-heading">
-            <h1 id="welcome-heading" class="hero-title">Welcome to Project Time Teller</h1>
+            <h1 id="welcome-heading" class="hero-title">CHECK BEFORE YOU WALK !!!</h1>
             <p class="hero-subtitle">
-                Check real-time outlet availability, service conditions, crowd levels, and operator updates across the NITW campus.
+                Plan smarter hangouts &bull;
+                 Save your break time &bull; Skip closed shutter trips
             </p>
         </section>
 
         <!-- 2B. Two Portal Choice Cards (Student vs. Outlet Operator) -->
+         
         <section class="portalEntryContainer" aria-label="Choose portal">
             <!-- Student / Public Card -->
             <article class="portalCard studentPortal">
@@ -48,9 +52,9 @@
                     </div>
                     <div class="rightSideText">
                         <h2>STUDENT / VISITOR</h2>
-                        <p>Check live outlet timings, service status &amp; announcements across campus without signing in.</p>
+                        <p>Know what's open on campus. Know the timings. No sign-in needed</p>
                         <ul class="feature-list">
-                            <li>View Open, Break &amp; Closed Outlets</li>
+                            <li>Check open status, breaks, service alerts &amp; shop notes.</li>
                             <li>Service Condition &amp; Crowd Level</li>
                             <li>Operator Announcements &amp; Hours</li>
                         </ul>
@@ -58,7 +62,7 @@
                 </div>
                 <div class="lowerSection">
                     <a href="student_dashboard.html" class="cta-btn btn-student">
-                        <span>Browse Live Outlets</span>
+                        <span>Check Campus  Outlets</span>
                         <span aria-hidden="true">&rarr;</span>
                     </a>
                 </div>
@@ -72,11 +76,10 @@
                     </div>
                     <div class="rightSideText">
                         <h2>OUTLET OPERATOR PORTAL</h2>
-                        <p>Update live outlet availability, service condition, queue levels &amp; closing notes for students.</p>
+                        <p>Update outlet availability, service condition, queue levels &amp; closing notes for students.</p>
                         <ul class="feature-list">
                             <li>Outlet-Specific Key Access</li>
-                            <li>Quick Status &amp; Service Updates</li>
-                            <li>Post Live Announcements</li>
+                            <li>Share Quick Updates</li>
                         </ul>
                     </div>
                 </div>
@@ -94,9 +97,9 @@
     <footer class="site-footer">
         <div class="footer-status">
             <span class="status-dot" aria-hidden="true"></span>
-            <span>Live public directory with manual &amp; periodic refresh</span>
+            <span>Operator Reported &bull; check "Last Confirmed" time</span>
         </div>
-        <p class="footer-meta">NITW Campus Pilot &bull; Project Time Teller v1.0</p>
+        <p class="footer-meta">NITW Campus Pilot &bull; Project PIN-CODE v1.0</p>
     </footer>
 </body>
 </html>
