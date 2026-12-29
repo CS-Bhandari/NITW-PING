@@ -69,24 +69,36 @@
 
         <!-- 2D. Outlet Directory Grid (FR-001, FR-002, FR-003) -->
         <section id="studentOutletList" class="studentDirectoryGrid" aria-label="Campus outlet directory"></section>
+
+        <!-- 2E. Upcoming Outlets Notice -->
+        <aside class="comingSoonBanner" aria-label="Upcoming campus outlets">
+            <p class="comingSoonTitle">More outlets coming soon...</p>
+            <p class="comingSoonSubtitle">We are working to bring more NITW campus outlets on board. Check back soon.</p>
+        </aside>
     </main>
 
     <!-- 3. FOOTER -->
     <footer class="site-footer">
         <div class="footer-status">
             <span class="status-dot" aria-hidden="true"></span>
-            <span>Auto-refreshes every 60s &bull; Information is operator-reported</span>
+            <span>Auto-refreshes every ~90s &bull; Information is operator-reported</span>
         </div>
         <p class="footer-meta">NITW Campus Pilot &bull; Project PIN-CODE v1.0</p>
     </footer>
 
-    <!-- 4. SCRIPTS: Load outlet data, render cards, and handle manual + 60s refresh -->
+    <!-- 4. SCRIPTS: Load outlet data, render cards, and handle manual + jittered auto refresh -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="supabase-config.js"></script>
     <script src="outlets-data.js"></script>
     <script>
-        const AUTO_REFRESH_MS = 60000;
+        const AUTO_REFRESH_BASE_MS = 90000;          // 90 seconds
+        const AUTO_REFRESH_JITTER_MS = 15000;        // + random 0–15 seconds
+        const VISIBILITY_REFETCH_MIN_AGE_MS = 60000; // Wait at least 60s before re-fetching on tab return
+        const REFRESH_COOLDOWN_SECONDS = 45;
+
         let autoRefreshTimerId = null;
+        let cooldownTimerId = null;
+        let lastFetchTime = 0;
 
         function showPageState(stateName) {
             document.getElementById("loadingState").hidden = (stateName !== "loading");
@@ -211,19 +223,12 @@
             const footerRow = document.createElement("div");
             footerRow.className = "directoryFooter";
 
-            const hoursHint = document.createElement("span");
-            hoursHint.className = "hoursHint";
-            if (outlet.regularHours) {
-                hoursHint.textContent = "Hours: " + outlet.regularHours;
-            } else {
-                hoursHint.textContent = "Hours: Not listed";
-            }
+            
 
             const exploreCue = document.createElement("span");
             exploreCue.className = "exploreLink";
             exploreCue.innerHTML = 'See Details <span aria-hidden="true">&rarr;</span>';
 
-            footerRow.appendChild(hoursHint);
             footerRow.appendChild(exploreCue);
 
             cardBody.appendChild(headerRow);
@@ -245,17 +250,43 @@
             syncTimeLabel.textContent = "Last synced at " + nowLabel;
         }
 
-        async function loadAndDisplayOutlets(showRefreshSpin) {
+        function startRefreshCooldown(refreshButton) {
+            let secondsLeft = REFRESH_COOLDOWN_SECONDS;
+            refreshButton.disabled = true;
+            refreshButton.classList.remove("is-refreshing");
+            refreshButton.textContent = "Wait " + secondsLeft + "s";
+
+            if (cooldownTimerId !== null) {
+                window.clearInterval(cooldownTimerId);
+            }
+            cooldownTimerId = window.setInterval(function () {
+                secondsLeft -= 1;
+                if (secondsLeft <= 0) {
+                    window.clearInterval(cooldownTimerId);
+                    cooldownTimerId = null;
+                    refreshButton.disabled = false;
+                    refreshButton.innerHTML = '<span class="refreshIcon" aria-hidden="true">&#8635;</span><span>Refresh</span>';
+                } else {
+                    refreshButton.textContent = "Wait " + secondsLeft + "s";
+                }
+            }, 1000);
+        }
+
+        async function loadAndDisplayOutlets(isManualRefresh) {
             const refreshButton = document.getElementById("refreshBtn");
             const outletListElement = document.getElementById("studentOutletList");
 
-            if (showRefreshSpin) {
+            if (isManualRefresh) {
                 refreshButton.disabled = true;
                 refreshButton.classList.add("is-refreshing");
             }
 
             try {
-                const outlets = await window.fetchAllOutlets();
+                // Use 30s session cache on navigation/auto loads; bypass cache on manual Refresh
+                const useCache = !isManualRefresh;
+                const outlets = await window.fetchAllOutlets(useCache);
+                lastFetchTime = Date.now();
+
                 if (outlets.length === 0) {
                     showPageState("empty");
                     updateSyncTimestamp();
@@ -275,24 +306,25 @@
                 console.error("Failed to fetch outlets:", error);
                 showPageState("error");
             } finally {
-                if (showRefreshSpin) {
-                    window.setTimeout(function () {
-                        refreshButton.disabled = false;
-                        refreshButton.classList.remove("is-refreshing");
-                    }, 250);
+                if (isManualRefresh) {
+                    startRefreshCooldown(refreshButton);
                 }
             }
         }
 
-        function startAutoRefresh() {
+        function scheduleNextAutoRefresh() {
             if (autoRefreshTimerId !== null) {
-                window.clearInterval(autoRefreshTimerId);
+                window.clearTimeout(autoRefreshTimerId);
             }
-            autoRefreshTimerId = window.setInterval(function () {
+            const randomDelay = Math.floor(Math.random() * AUTO_REFRESH_JITTER_MS);
+            const nextDelayMs = AUTO_REFRESH_BASE_MS + randomDelay;
+
+            autoRefreshTimerId = window.setTimeout(async function () {
                 if (!document.hidden) {
-                    loadAndDisplayOutlets(false);
+                    await loadAndDisplayOutlets(false);
                 }
-            }, AUTO_REFRESH_MS);
+                scheduleNextAutoRefresh();
+            }, nextDelayMs);
         }
 
         function startStudentDashboard() {
@@ -306,19 +338,20 @@
             retryButton.addEventListener("click", function () {
                 showPageState("loading");
                 window.setTimeout(function () {
-                    loadAndDisplayOutlets(false);
+                    loadAndDisplayOutlets(true);
                 }, 200);
             });
 
             document.addEventListener("visibilitychange", function () {
-                if (!document.hidden) {
+                const elapsedMs = Date.now() - lastFetchTime;
+                if (!document.hidden && elapsedMs >= VISIBILITY_REFETCH_MIN_AGE_MS) {
                     loadAndDisplayOutlets(false);
                 }
             });
-
             showPageState("loading");
             loadAndDisplayOutlets(false);
-            startAutoRefresh();
+            window.recordSiteVisitOnceToday();
+            scheduleNextAutoRefresh();
         }
 
         startStudentDashboard();

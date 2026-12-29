@@ -43,8 +43,60 @@ function mapOutletRow(row) {
     };
 }
 
+// Short-lived sessionStorage cache for public student pages (opt-in via useCache = true).
+// Operator pages leave useCache unset so they always read fresh database data.
+const OUTLET_CACHE_KEY = "time_teller_outlets_cache_v1";
+const OUTLET_CACHE_MAX_AGE_MS = 30000; // 30 seconds
+
+function readCachedOutlets() {
+    try {
+        const raw = window.sessionStorage.getItem(OUTLET_CACHE_KEY);
+        if (!raw) {
+            return null;
+        }
+        const cache = JSON.parse(raw);
+        if (!cache || !Array.isArray(cache.outlets) || typeof cache.savedAt !== "number") {
+            return null;
+        }
+        const ageMs = Date.now() - cache.savedAt;
+        if (ageMs > OUTLET_CACHE_MAX_AGE_MS) {
+            return null;
+        }
+        return cache.outlets;
+    } catch (error) {
+        return null;
+    }
+}
+
+function saveCachedOutlets(outlets) {
+    try {
+        const cache = {
+            savedAt: Date.now(),
+            outlets: outlets
+        };
+        window.sessionStorage.setItem(OUTLET_CACHE_KEY, JSON.stringify(cache));
+    } catch (error) {
+        // Ignore storage errors if blocked
+    }
+}
+
+function clearCachedOutlets() {
+    try {
+        window.sessionStorage.removeItem(OUTLET_CACHE_KEY);
+    } catch (error) {
+        // Ignore storage errors
+    }
+}
+
 // Fetch all active outlets ordered by display_order
-window.fetchAllOutlets = async function fetchAllOutlets() {
+window.fetchAllOutlets = async function fetchAllOutlets(useCache) {
+    if (useCache) {
+        const cached = readCachedOutlets();
+        if (cached) {
+            return cached;
+        }
+    }
+
     const { data, error } = await window.supabaseClient
         .from("outlets")
         .select(OUTLET_SELECT_QUERY)
@@ -55,13 +107,26 @@ window.fetchAllOutlets = async function fetchAllOutlets() {
         throw error;
     }
 
-    return (data || []).map(mapOutletRow);
+    const outlets = (data || []).map(mapOutletRow);
+    saveCachedOutlets(outlets);
+    return outlets;
 };
 
 // Fetch a single active outlet by slug id (e.g., "library-photocopy")
-window.fetchOutletById = async function fetchOutletById(outletId) {
+window.fetchOutletById = async function fetchOutletById(outletId, useCache) {
     if (!outletId) {
         return null;
+    }
+
+    if (useCache) {
+        const cached = readCachedOutlets();
+        if (cached) {
+            for (const outlet of cached) {
+                if (outlet.id === outletId) {
+                    return outlet;
+                }
+            }
+        }
     }
 
     const { data, error } = await window.supabaseClient
@@ -144,6 +209,8 @@ window.updateOutletStatus = async function updateOutletStatus(outletId, accessKe
     if (error) {
         throw error;
     }
+
+    clearCachedOutlets();
 
     return {
         id: data.outlet_id,
@@ -242,5 +309,34 @@ window.TIME_TELLER_HELPERS = {
             relative: relativeText,
             isStale: diffMinutes >= STALE_THRESHOLD_MINUTES
         };
+    }
+};
+
+
+// Record one anonymous site visit per browser per IST day (private counter in DB)
+const SITE_VISIT_STORAGE_KEY = "time_teller_site_visit_date_v1";
+
+function getTodayDateKeyIST() {
+    return new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+}
+
+window.recordSiteVisitOnceToday = async function recordSiteVisitOnceToday() {
+    try {
+        if (!window.supabaseClient) {
+            return;
+        }
+
+        const todayKey = getTodayDateKeyIST();
+        const lastRecordedDate = window.localStorage.getItem(SITE_VISIT_STORAGE_KEY);
+        if (lastRecordedDate === todayKey) {
+            return;
+        }
+
+        const { error } = await window.supabaseClient.rpc("record_site_visit");
+        if (!error) {
+            window.localStorage.setItem(SITE_VISIT_STORAGE_KEY, todayKey);
+        }
+    } catch (error) {
+        // Ignore analytics errors so the site always keeps working
     }
 };

@@ -1944,3 +1944,37 @@ body {
         padding: 12px 8px;
     }
 }
+
+/* =========================
+   Coming Soon Banner (student_dashboard.html)
+   ========================= */
+.comingSoonBanner {
+    margin-top: 22px;
+    padding: 18px 20px;
+    border-radius: var(--radius-card);
+    border: 1.5px dashed var(--operator-border);
+    background-color: #f8fafc;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+}
+
+.comingSoonTitle {
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--operator-navy);
+}
+
+.comingSoonSubtitle {
+    font-size: 0.88rem;
+    color: var(--text-secondary);
+}
+
+@media (max-width: 479px) {
+    .comingSoonBanner {
+        margin-top: 18px;
+        padding: 16px 14px;
+    }
+}

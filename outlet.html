@@ -116,7 +116,7 @@
 
                 <div class="detailFooterActions">
                     <span id="detailSyncNote" class="syncMeta" aria-live="polite">
-                        Auto-refreshes every 60s
+                        Auto-refreshes every ~90s
                     </span>
                     <a href="student_dashboard.html" class="nav-link nav-back">&larr; Back to All Outlets</a>
                 </div>
@@ -133,13 +133,19 @@
         <p class="footer-meta">NITW Campus Pilot &bull; Project PIN-CODE v1.0</p>
     </footer>
 
-    <!-- 4. SCRIPTS: Load selected outlet details and handle manual + 60s refresh -->
+    <!-- 4. SCRIPTS: Load selected outlet details and handle manual + jittered auto refresh -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="supabase-config.js"></script>
     <script src="outlets-data.js"></script>
     <script>
-        const AUTO_REFRESH_MS = 60000;
+        const AUTO_REFRESH_BASE_MS = 90000;          // 90 seconds
+        const AUTO_REFRESH_JITTER_MS = 15000;        // + random 0–15 seconds
+        const VISIBILITY_REFETCH_MIN_AGE_MS = 60000; // Wait at least 60s before re-fetching on tab return
+        const REFRESH_COOLDOWN_SECONDS = 45;
+
         let autoRefreshTimerId = null;
+        let cooldownTimerId = null;
+        let lastFetchTime = 0;
 
         function getSelectedOutletIdFromUrl() {
             const urlParams = new URLSearchParams(window.location.search);
@@ -216,10 +222,32 @@
                 second: "2-digit"
             });
             document.getElementById("detailSyncNote").textContent =
-                "Updated at " + nowLabel + " • Auto-refreshes every 60s";
+                "Updated at " + nowLabel + " • Auto-refreshes every ~90s";
         }
 
-        async function loadOutletDetailPage(showRefreshSpin) {
+        function startDetailRefreshCooldown(refreshButton) {
+            let secondsLeft = REFRESH_COOLDOWN_SECONDS;
+            refreshButton.disabled = true;
+            refreshButton.classList.remove("is-refreshing");
+            refreshButton.textContent = "Wait " + secondsLeft + "s";
+
+            if (cooldownTimerId !== null) {
+                window.clearInterval(cooldownTimerId);
+            }
+            cooldownTimerId = window.setInterval(function () {
+                secondsLeft -= 1;
+                if (secondsLeft <= 0) {
+                    window.clearInterval(cooldownTimerId);
+                    cooldownTimerId = null;
+                    refreshButton.disabled = false;
+                    refreshButton.innerHTML = '<span class="refreshIcon" aria-hidden="true">&#8635;</span><span>Refresh</span>';
+                } else {
+                    refreshButton.textContent = "Wait " + secondsLeft + "s";
+                }
+            }, 1000);
+        }
+
+        async function loadOutletDetailPage(isManualRefresh) {
             const missingDetailBox = document.getElementById("missingDetailState");
             const missingDetailTitle = document.getElementById("missingDetailTitle");
             const missingDetailMessage = document.getElementById("missingDetailMessage");
@@ -236,13 +264,16 @@
                 return;
             }
 
-            if (showRefreshSpin) {
+            if (isManualRefresh) {
                 refreshButton.disabled = true;
                 refreshButton.classList.add("is-refreshing");
             }
 
             try {
-                const outlet = await window.fetchOutletById(outletId);
+                // Use 30s session cache when opening from directory; bypass cache on manual Refresh
+                const useCache = !isManualRefresh;
+                const outlet = await window.fetchOutletById(outletId, useCache);
+                lastFetchTime = Date.now();
 
                 if (!outlet) {
                     missingDetailTitle.textContent = "Outlet Not Found";
@@ -262,24 +293,25 @@
                 missingDetailBox.hidden = false;
                 detailWorkspace.hidden = true;
             } finally {
-                if (showRefreshSpin) {
-                    window.setTimeout(function () {
-                        refreshButton.disabled = false;
-                        refreshButton.classList.remove("is-refreshing");
-                    }, 250);
+                if (isManualRefresh) {
+                    startDetailRefreshCooldown(refreshButton);
                 }
             }
         }
 
-        function startDetailAutoRefresh() {
+        function scheduleNextDetailAutoRefresh() {
             if (autoRefreshTimerId !== null) {
-                window.clearInterval(autoRefreshTimerId);
+                window.clearTimeout(autoRefreshTimerId);
             }
-            autoRefreshTimerId = window.setInterval(function () {
+            const randomDelay = Math.floor(Math.random() * AUTO_REFRESH_JITTER_MS);
+            const nextDelayMs = AUTO_REFRESH_BASE_MS + randomDelay;
+
+            autoRefreshTimerId = window.setTimeout(async function () {
                 if (!document.hidden) {
-                    loadOutletDetailPage(false);
+                    await loadOutletDetailPage(false);
                 }
-            }, AUTO_REFRESH_MS);
+                scheduleNextDetailAutoRefresh();
+            }, nextDelayMs);
         }
 
         function startOutletDetailPage() {
@@ -290,13 +322,14 @@
             });
 
             document.addEventListener("visibilitychange", function () {
-                if (!document.hidden) {
+                const elapsedMs = Date.now() - lastFetchTime;
+                if (!document.hidden && elapsedMs >= VISIBILITY_REFETCH_MIN_AGE_MS) {
                     loadOutletDetailPage(false);
                 }
             });
 
             loadOutletDetailPage(false);
-            startDetailAutoRefresh();
+            scheduleNextDetailAutoRefresh();
         }
 
         startOutletDetailPage();
