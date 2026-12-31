@@ -144,8 +144,8 @@
         const REFRESH_COOLDOWN_SECONDS = 45;
 
         let autoRefreshTimerId = null;
-        let cooldownTimerId = null;
         let lastFetchTime = 0;
+        let lastCheckLabel = "";
 
         function getSelectedOutletIdFromUrl() {
             const urlParams = new URLSearchParams(window.location.search);
@@ -216,35 +216,22 @@
                 announcementBox.classList.add("is-empty");
             }
 
-            const nowLabel = new Date().toLocaleTimeString([], {
+            lastCheckLabel = new Date().toLocaleTimeString([], {
                 hour: "numeric",
                 minute: "2-digit",
                 second: "2-digit"
             });
             document.getElementById("detailSyncNote").textContent =
-                "Updated at " + nowLabel + " • Auto-refreshes every ~90s";
+                "Checked at " + lastCheckLabel + " • Auto-refreshes every ~90s";
         }
 
-        function startDetailRefreshCooldown(refreshButton) {
-            let secondsLeft = REFRESH_COOLDOWN_SECONDS;
+        function spinDetailRefreshBriefly(refreshButton) {
             refreshButton.disabled = true;
-            refreshButton.classList.remove("is-refreshing");
-            refreshButton.textContent = "Wait " + secondsLeft + "s";
-
-            if (cooldownTimerId !== null) {
-                window.clearInterval(cooldownTimerId);
-            }
-            cooldownTimerId = window.setInterval(function () {
-                secondsLeft -= 1;
-                if (secondsLeft <= 0) {
-                    window.clearInterval(cooldownTimerId);
-                    cooldownTimerId = null;
-                    refreshButton.disabled = false;
-                    refreshButton.innerHTML = '<span class="refreshIcon" aria-hidden="true">&#8635;</span><span>Refresh</span>';
-                } else {
-                    refreshButton.textContent = "Wait " + secondsLeft + "s";
-                }
-            }, 1000);
+            refreshButton.classList.add("is-refreshing");
+            window.setTimeout(function () {
+                refreshButton.disabled = false;
+                refreshButton.classList.remove("is-refreshing");
+            }, 350);
         }
 
         async function loadOutletDetailPage(isManualRefresh) {
@@ -261,6 +248,17 @@
                 missingDetailMessage.textContent = "Please choose an outlet from the directory to view its live availability details.";
                 missingDetailBox.hidden = false;
                 detailWorkspace.hidden = true;
+                return;
+            }
+
+            // Soft honest throttle: keep the Refresh button looking normal, skip DB fetch if checked recently
+            const cooldownMs = REFRESH_COOLDOWN_SECONDS * 1000;
+            const elapsedMs = Date.now() - lastFetchTime;
+            if (isManualRefresh && lastFetchTime > 0 && elapsedMs < cooldownMs) {
+                const secondsAgo = Math.max(1, Math.floor(elapsedMs / 1000));
+                spinDetailRefreshBriefly(refreshButton);
+                document.getElementById("detailSyncNote").textContent =
+                    "Up to date — checked " + secondsAgo + "s ago (" + lastCheckLabel + ") • Auto-refreshes every ~90s";
                 return;
             }
 
@@ -294,7 +292,7 @@
                 detailWorkspace.hidden = true;
             } finally {
                 if (isManualRefresh) {
-                    startDetailRefreshCooldown(refreshButton);
+                    spinDetailRefreshBriefly(refreshButton);
                 }
             }
         }

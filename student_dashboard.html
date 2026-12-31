@@ -97,8 +97,8 @@
         const REFRESH_COOLDOWN_SECONDS = 45;
 
         let autoRefreshTimerId = null;
-        let cooldownTimerId = null;
         let lastFetchTime = 0;
+        let lastCheckLabel = "";
 
         function showPageState(stateName) {
             document.getElementById("loadingState").hidden = (stateName !== "loading");
@@ -240,41 +240,41 @@
             return cardLink;
         }
 
-        function updateSyncTimestamp() {
-            const syncTimeLabel = document.getElementById("syncMeta");
-            const nowLabel = new Date().toLocaleTimeString([], {
+        function formatTimeNow() {
+            return new Date().toLocaleTimeString([], {
                 hour: "numeric",
                 minute: "2-digit",
                 second: "2-digit"
             });
-            syncTimeLabel.textContent = "Last synced at " + nowLabel;
         }
 
-        function startRefreshCooldown(refreshButton) {
-            let secondsLeft = REFRESH_COOLDOWN_SECONDS;
+        function updateSyncTimestamp(message) {
+            const syncTimeLabel = document.getElementById("syncMeta");
+            syncTimeLabel.textContent = message;
+        }
+
+        function spinRefreshBriefly(refreshButton) {
             refreshButton.disabled = true;
-            refreshButton.classList.remove("is-refreshing");
-            refreshButton.textContent = "Wait " + secondsLeft + "s";
-
-            if (cooldownTimerId !== null) {
-                window.clearInterval(cooldownTimerId);
-            }
-            cooldownTimerId = window.setInterval(function () {
-                secondsLeft -= 1;
-                if (secondsLeft <= 0) {
-                    window.clearInterval(cooldownTimerId);
-                    cooldownTimerId = null;
-                    refreshButton.disabled = false;
-                    refreshButton.innerHTML = '<span class="refreshIcon" aria-hidden="true">&#8635;</span><span>Refresh</span>';
-                } else {
-                    refreshButton.textContent = "Wait " + secondsLeft + "s";
-                }
-            }, 1000);
+            refreshButton.classList.add("is-refreshing");
+            window.setTimeout(function () {
+                refreshButton.disabled = false;
+                refreshButton.classList.remove("is-refreshing");
+            }, 350);
         }
 
-        async function loadAndDisplayOutlets(isManualRefresh) {
+        async function loadAndDisplayOutlets(isManualRefresh, forceBypassThrottle) {
             const refreshButton = document.getElementById("refreshBtn");
             const outletListElement = document.getElementById("studentOutletList");
+
+            // Soft honest throttle: keep the Refresh button looking normal, skip DB fetch if checked recently
+            const cooldownMs = REFRESH_COOLDOWN_SECONDS * 1000;
+            const elapsedMs = Date.now() - lastFetchTime;
+            if (isManualRefresh && !forceBypassThrottle && lastFetchTime > 0 && elapsedMs < cooldownMs) {
+                const secondsAgo = Math.max(1, Math.floor(elapsedMs / 1000));
+                spinRefreshBriefly(refreshButton);
+                updateSyncTimestamp("Up to date — checked " + secondsAgo + "s ago (" + lastCheckLabel + ")");
+                return;
+            }
 
             if (isManualRefresh) {
                 refreshButton.disabled = true;
@@ -286,10 +286,11 @@
                 const useCache = !isManualRefresh;
                 const outlets = await window.fetchAllOutlets(useCache);
                 lastFetchTime = Date.now();
+                lastCheckLabel = formatTimeNow();
 
                 if (outlets.length === 0) {
                     showPageState("empty");
-                    updateSyncTimestamp();
+                    updateSyncTimestamp("Last checked at " + lastCheckLabel);
                     return;
                 }
 
@@ -301,13 +302,17 @@
                 }
 
                 showPageState("ready");
-                updateSyncTimestamp();
+                if (isManualRefresh) {
+                    updateSyncTimestamp("Updated at " + lastCheckLabel);
+                } else {
+                    updateSyncTimestamp("Last checked at " + lastCheckLabel);
+                }
             } catch (error) {
                 console.error("Failed to fetch outlets:", error);
                 showPageState("error");
             } finally {
                 if (isManualRefresh) {
-                    startRefreshCooldown(refreshButton);
+                    spinRefreshBriefly(refreshButton);
                 }
             }
         }
@@ -321,7 +326,7 @@
 
             autoRefreshTimerId = window.setTimeout(async function () {
                 if (!document.hidden) {
-                    await loadAndDisplayOutlets(false);
+                    await loadAndDisplayOutlets(false, false);
                 }
                 scheduleNextAutoRefresh();
             }, nextDelayMs);
@@ -332,24 +337,24 @@
             const retryButton = document.getElementById("retryBtn");
 
             refreshButton.addEventListener("click", function () {
-                loadAndDisplayOutlets(true);
+                loadAndDisplayOutlets(true, false);
             });
 
             retryButton.addEventListener("click", function () {
                 showPageState("loading");
                 window.setTimeout(function () {
-                    loadAndDisplayOutlets(true);
+                    loadAndDisplayOutlets(true, true);
                 }, 200);
             });
 
             document.addEventListener("visibilitychange", function () {
                 const elapsedMs = Date.now() - lastFetchTime;
                 if (!document.hidden && elapsedMs >= VISIBILITY_REFETCH_MIN_AGE_MS) {
-                    loadAndDisplayOutlets(false);
+                    loadAndDisplayOutlets(false, false);
                 }
             });
             showPageState("loading");
-            loadAndDisplayOutlets(false);
+            loadAndDisplayOutlets(false, false);
             window.recordSiteVisitOnceToday();
             scheduleNextAutoRefresh();
         }
